@@ -1,5 +1,5 @@
 {
-  "version": "2.1.70",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.70/kutsocial-v2.1.70.zip",
-  "changelog": "Compatibilidad total en Zen/Firefox y tema Mastodon: especificidad CSS para botones en píldora y Web Animations API en document.body para evitar recortes"
+  "version": "2.1.71",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.71/kutsocial-v2.1.71.zip",
+  "changelog": "Compatibilidad API Mastodon 5.0 (api_versions v12, AccountState, prompt=create)"
 }
