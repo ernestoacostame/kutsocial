@@ -1,5 +1,5 @@
 {
-  "version": "2.1.72",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.72/kutsocial-v2.1.72.zip",
-  "changelog": "Ancho uniforme del feed y corrección de Followers/Following/Muted/Blocked"
+  "version": "2.1.73",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.73/kutsocial-v2.1.73.zip",
+  "changelog": "Layout móvil estilo Mastodon 5.0 (topbar, bottom bar, drawer, FAB) y corrección de campo 2FA duplicado"
 }
