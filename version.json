@@ -1,5 +1,5 @@
 {
-  "version": "2.1.82",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.82/kutsocial-v2.1.82.zip",
-  "changelog": "Ajuste de barra de herramientas del editor en móvil para evitar desbordamiento horizontal"
+  "version": "2.1.83",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.83/kutsocial-v2.1.83.zip",
+  "changelog": "Mastodon-style mobile composer layout and full-width floating sheet"
 }
