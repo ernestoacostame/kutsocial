@@ -1,5 +1,5 @@
 {
-  "version": "2.1.71",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.71/kutsocial-v2.1.71.zip",
-  "changelog": "Compatibilidad API Mastodon 5.0 (api_versions v12, AccountState, prompt=create)"
+  "version": "2.1.72",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.72/kutsocial-v2.1.72.zip",
+  "changelog": "Ancho uniforme del feed y corrección de Followers/Following/Muted/Blocked"
 }
