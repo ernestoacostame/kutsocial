@@ -780,7 +780,7 @@ async function loadTimeline(loadMore = false) {
     let loadingIndicator = null;
     let isTimelineChange = !loadMore && (lastRenderedTimeline !== currentTimeline || feed.innerHTML === '' || feed.innerHTML.includes('Cargando toots...'));
     const hf = (currentTimeline === 'home' && typeof getHomeFilters === 'function') ? getHomeFilters() : { boosts: true, quotes: true, replies: true };
-    const homeFilterKey = `${hf.boosts ? 1 : 0}${hf.quotes ? 1 : 0}${hf.replies ? 1 : 0}`;
+    const homeFilterKey = `${hf.boosts ? 1 : 0}${hf.quotes ? 1 : 0}${hf.replies ? 1 : 0}` + (typeof m5HomeFeedPrefsKey === 'function' ? m5HomeFeedPrefsKey() : '');
 
     if (!loadMore) {
         if (isTimelineChange) {
@@ -825,7 +825,8 @@ async function loadTimeline(loadMore = false) {
     let url = '/api/v1/timelines/public';
     if (currentTimeline === 'home') {
         const hf = typeof getHomeFilters === 'function' ? getHomeFilters() : { boosts: true, quotes: true, replies: true };
-        url = `/api/v1/timelines/home?show_boosts=${hf.boosts ? '1' : '0'}&show_quotes=${hf.quotes ? '1' : '0'}&show_replies=${hf.replies ? '1' : '0'}`;
+        const hp = typeof m5GetHomeFeedPrefs === 'function' ? m5GetHomeFeedPrefs() : { ownPosts: true, ownReblogs: true };
+        url = `/api/v1/timelines/home?show_boosts=${hf.boosts ? '1' : '0'}&show_quotes=${hf.quotes ? '1' : '0'}&show_replies=${hf.replies ? '1' : '0'}&show_own_posts=${hp.ownPosts ? '1' : '0'}&show_own_reblogs=${hp.ownReblogs ? '1' : '0'}`;
     } else if (currentTimeline === 'local') {
         url = '/api/v1/timelines/public?local=true';
     } else if (currentTimeline === 'bookmarks') {
@@ -1068,6 +1069,9 @@ function prependToot(toot, isNew = false) {
     if (currentTimeline === 'direct' && toot.visibility !== 'direct') {
         return;
     }
+    if (isNew && currentTimeline === 'home' && typeof m5ShouldHideInHome === 'function' && m5ShouldHideInHome(toot)) {
+        return;
+    }
     const feed = getFeedContainer(currentTimeline);
     
     if (feed.querySelector(`[data-toot-id="${toot.id}"]`)) {
@@ -1168,6 +1172,7 @@ function createThreadTootElement(toot, isMain = false) {
     const card = document.createElement('div');
     card.className = 'toot-card';
     card._toot = toot;
+    card._m5RebloggedBy = rebloggedBy;
     card.setAttribute('data-toot-id', originalTootId);
     if (toot.visibility === 'direct') {
         card.classList.add('toot-direct');
@@ -2173,11 +2178,13 @@ async function publishToot() {
     const visibility = document.getElementById('composer-visibility').value;
     const isCWActive = document.getElementById('composer-cw-container').style.display !== 'none';
     const cwText = isCWActive ? document.getElementById('composer-cw-text').value.trim() : '';
+    // Con "CW activado por defecto", un campo CW vacío no marca la publicación como sensible
+    const cwDefaultOn = typeof m5Pref === 'function' && m5Pref('kutsocial_default_cw', false);
 
     const payload = {
         status: text,
         visibility: visibility,
-        sensitive: isCWActive,
+        sensitive: isCWActive && (cwText !== '' || !cwDefaultOn),
         spoiler_text: cwText
     };
 
@@ -2242,6 +2249,9 @@ async function publishToot() {
 
         if (response.ok) {
             const newToot = await response.json();
+            if (!editTootId && !replyToId && !quoteTootId && typeof m5ClearComposerDraft === 'function') {
+                m5ClearComposerDraft();
+            }
             textarea.value = '';
             cancelComposerContext();
             
@@ -4792,10 +4802,15 @@ async function toggleTootOptionsMenu(tootId, btn, event) {
     });
     menu.appendChild(optProfile);
 
+    // Acciones rápidas Mastodon 5.0: seguir / dejar de seguir los hashtags del post
+    if (token && typeof m5AppendHashtagMenuItems === 'function') {
+        m5AppendHashtagMenuItems(menu, toot);
+    }
+
     if (token) {
         // Separador para moderación / relaciones
         const separator = document.createElement('div');
-        separator.style = 'height: 1px; background: rgba(255,255,255,0.08); margin: 4px 0;';
+        separator.style = 'height: 1px; background: var(--border-color); margin: 4px 0;';
         menu.appendChild(separator);
 
         window.__tootRelCache = window.__tootRelCache || {};
@@ -4825,13 +4840,20 @@ async function toggleTootOptionsMenu(tootId, btn, event) {
                     !!fresh.blocking !== !!initialRel.blocking ||
                     !!fresh.domain_blocking !== !!initialRel.domain_blocking ||
                     !!fresh.following !== !!initialRel.following ||
-                    !!fresh.only_replies_to_me !== !!initialRel.only_replies_to_me;
+                    !!fresh.only_replies_to_me !== !!initialRel.only_replies_to_me ||
+                    (fresh.showing_reblogs !== false) !== (initialRel.showing_reblogs !== false);
                 if (changed) {
                     modBox.innerHTML = '';
                     renderTootModerationItems(modBox, account, toot, fresh, btn, rect);
                     adjustMenuPosition(menu, rect);
                 }
             }).catch(() => {});
+        }
+
+        // Si la publicación llega como impulso de otra cuenta, ofrecer ocultar/mostrar sus impulsos
+        const booster = card ? card._m5RebloggedBy : null;
+        if (booster && booster.id && String(booster.id) !== accKey && typeof m5AppendBoosterReblogItem === 'function') {
+            m5AppendBoosterReblogItem(menu, booster, rect);
         }
     }
 
@@ -4959,6 +4981,11 @@ function renderTootModerationItems(menu, account, toot, rel, btn, rect) {
             }
         });
         menu.appendChild(optExclusive);
+
+        // Opción Ocultar / Mostrar impulsos (Mastodon: follow con reblogs=false|true)
+        if (typeof m5BuildReblogToggleItem === 'function') {
+            menu.appendChild(m5BuildReblogToggleItem(account, rel));
+        }
     }
 
     // Opción Bloquear
@@ -6147,6 +6174,9 @@ function initEditToot(id, content, sensitive, spoilerText, mediaAttachments = []
 }
 
 function closeComposerModal() {
+    if (!replyToId && !editTootId && !quoteTootId && typeof m5ClearComposerDraft === 'function') {
+        m5ClearComposerDraft();
+    }
     cancelComposerContext();
 }
 
@@ -8104,7 +8134,673 @@ function updateComposerVisibilityIcon() {
     } else if (val === 'direct') {
         icon.innerText = 'mail';
     }
+    if (typeof m5SyncVisibilityPill === 'function') m5SyncVisibilityPill();
 }
+
+// ==========================================
+// Mastodon 5.0 UX: composer flotante minimizable, borradores persistentes,
+// selector de visibilidad, preferencias de Inicio y acciones rápidas del menú
+// ==========================================
+const M5_DRAFT_KEY = 'kutsocial_composer_draft_v1';
+let m5ComposerMinimized = false;
+
+const M5_VISIBILITY_META = {
+    public:   { icon: 'public',    key: 'm5_vis_public',   def: 'Público' },
+    unlisted: { icon: 'lock_open', key: 'm5_vis_unlisted', def: 'Público discreto' },
+    private:  { icon: 'lock',      key: 'm5_vis_private',  def: 'Solo seguidores' },
+    direct:   { icon: 'mail',      key: 'm5_vis_direct',   def: 'Solo mencionados' }
+};
+
+function m5Pref(key, def) {
+    try {
+        const v = localStorage.getItem(key);
+        if (v === null) return def;
+        return v === 'true';
+    } catch (e) {
+        return def;
+    }
+}
+
+function m5GetHomeFeedPrefs() {
+    return {
+        ownPosts: m5Pref('kutsocial_home_show_own_posts', true),
+        ownReblogs: m5Pref('kutsocial_home_show_own_reblogs', false)
+    };
+}
+
+function m5HomeFeedPrefsKey() {
+    const p = m5GetHomeFeedPrefs();
+    return `${p.ownPosts ? 1 : 0}${p.ownReblogs ? 1 : 0}`;
+}
+
+function m5MyAccountId() {
+    const u = window.KUTSOCIAL_CURRENT_USER || currentProfileData;
+    return u && u.id ? String(u.id) : '';
+}
+
+// Filtro cliente para toots que llegan por streaming a Inicio (la API ya filtra la paginación)
+function m5ShouldHideInHome(toot) {
+    const me = m5MyAccountId();
+    if (!me || !toot || !toot.account || String(toot.account.id) !== me) return false;
+    const p = m5GetHomeFeedPrefs();
+    return toot.reblog ? !p.ownReblogs : !p.ownPosts;
+}
+
+function m5Toast(msg) {
+    let el = document.getElementById('m5-toast');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'm5-toast';
+        el.setAttribute('role', 'status');
+        el.setAttribute('aria-live', 'polite');
+        document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._m5Timer);
+    el._m5Timer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function m5CloseActiveTootMenu() {
+    if (activeTootOptionsMenu) {
+        activeTootOptionsMenu.remove();
+        activeTootOptionsMenu = null;
+    }
+}
+
+// ---------- Borradores ----------
+function m5IsNewPostMode() {
+    return !replyToId && !editTootId && !quoteTootId;
+}
+
+function m5LoadComposerDraft() {
+    try {
+        const raw = localStorage.getItem(M5_DRAFT_KEY);
+        if (!raw) return null;
+        const d = JSON.parse(raw);
+        return (d && typeof d === 'object') ? d : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function m5SaveComposerDraftNow() {
+    if (!m5IsNewPostMode()) return;
+    const ta = document.getElementById('composer-text');
+    if (!ta) return;
+    const cwC = document.getElementById('composer-cw-container');
+    const cwT = document.getElementById('composer-cw-text');
+    const vis = document.getElementById('composer-visibility');
+    const data = {
+        text: ta.value || '',
+        cwOn: !!(cwC && cwC.style.display !== 'none'),
+        cw: cwT ? (cwT.value || '') : '',
+        visibility: vis ? vis.value : 'public',
+        ts: Date.now()
+    };
+    try {
+        if (!data.text.trim() && !data.cw.trim()) {
+            localStorage.removeItem(M5_DRAFT_KEY);
+        } else {
+            localStorage.setItem(M5_DRAFT_KEY, JSON.stringify(data));
+        }
+    } catch (e) {}
+    m5UpdateDraftPill();
+}
+
+function m5ClearComposerDraft() {
+    try { localStorage.removeItem(M5_DRAFT_KEY); } catch (e) {}
+}
+
+function m5ShowComposerCwField(text) {
+    const cwC = document.getElementById('composer-cw-container');
+    const cwBtn = document.getElementById('composer-cw-btn');
+    const cwT = document.getElementById('composer-cw-text');
+    if (cwC) cwC.style.display = 'block';
+    if (cwBtn) cwBtn.classList.add('active');
+    if (cwT && typeof text === 'string') cwT.value = text;
+}
+
+function m5RestoreComposerDraft() {
+    if (!m5IsNewPostMode()) return false;
+    const ta = document.getElementById('composer-text');
+    if (!ta || ta.value.trim() !== '') return false;
+    const d = m5LoadComposerDraft();
+    if (!d || (!String(d.text || '').trim() && !String(d.cw || '').trim())) return false;
+    ta.value = d.text || '';
+    if (d.cwOn) m5ShowComposerCwField(d.cw || '');
+    const vis = document.getElementById('composer-visibility');
+    if (vis && d.visibility && M5_VISIBILITY_META[d.visibility]) vis.value = d.visibility;
+    if (typeof updateCharCount === 'function') updateCharCount();
+    return true;
+}
+
+// Preferencia: aviso de contenido (CW) activado por defecto
+function m5ApplyCwDefault() {
+    if (!m5Pref('kutsocial_default_cw', false)) return;
+    const ta = document.getElementById('composer-text');
+    const cwC = document.getElementById('composer-cw-container');
+    if (!cwC || cwC.style.display !== 'none') return;
+    if (ta && ta.value.trim() !== '' && m5IsNewPostMode()) return;
+    m5ShowComposerCwField();
+}
+
+// ---------- Composer flotante / minimizable ----------
+function m5GetFloatingTarget() {
+    const modal = document.getElementById('modal-composer');
+    if (modal) return { type: 'modal', el: modal };
+    const card = document.querySelector('#tab-feed > .composer-card');
+    if (card) return { type: 'inline', el: card };
+    return null;
+}
+
+function m5EnsureInlineFloatingHeader(card) {
+    if (card.querySelector('.m5-floating-header')) return;
+    const header = document.createElement('div');
+    header.className = 'm5-floating-header';
+    header.innerHTML = `
+        <span class="m5-floating-title">
+            <span class="material-icons-outlined" aria-hidden="true">edit_note</span>
+            <span>${escapeHTML(__('m5_new_post', 'Nueva publicación'))}</span>
+        </span>
+        <span class="m5-floating-actions">
+            <button type="button" class="m5-floating-btn" data-m5-action="minimize" title="${escapeHTML(__('m5_minimize', 'Minimizar'))}" aria-label="${escapeHTML(__('m5_minimize', 'Minimizar'))}">
+                <span class="material-icons-outlined">remove</span>
+            </button>
+            <button type="button" class="m5-floating-btn" data-m5-action="close" title="${escapeHTML(__('m5_close_composer', 'Cerrar'))}" aria-label="${escapeHTML(__('m5_close_composer', 'Cerrar'))}">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </span>`;
+    header.querySelector('[data-m5-action="minimize"]').addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        m5MinimizeComposer();
+    });
+    header.querySelector('[data-m5-action="close"]').addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        m5DockInlineComposer();
+    });
+    card.insertBefore(header, card.firstChild);
+}
+
+function m5DockInlineComposer() {
+    const card = document.querySelector('#tab-feed > .composer-card');
+    if (card) card.classList.remove('m5-floating', 'm5-minimized');
+    m5ComposerMinimized = false;
+    m5HideDraftPill();
+}
+
+function m5OpenFloatingComposer(opts) {
+    opts = opts || {};
+    const t = m5GetFloatingTarget();
+    if (!t) {
+        window.location.href = (window.KUTSOCIAL_BASE_PATH || '') + '/home';
+        return;
+    }
+    if (t.type === 'modal') {
+        const title = document.getElementById('modal-composer-title');
+        if (title && m5IsNewPostMode()) title.textContent = __('m5_new_post', 'Nueva publicación');
+        m5ComposerMinimized = false;
+        t.el.style.display = 'flex';
+    } else {
+        const tabFeed = document.getElementById('tab-feed');
+        if (tabFeed && tabFeed.style.display === 'none' && typeof showTab === 'function') {
+            showTab('feed');
+        }
+        m5EnsureInlineFloatingHeader(t.el);
+        t.el.classList.add('m5-floating');
+        t.el.classList.remove('m5-minimized');
+        m5ComposerMinimized = false;
+    }
+    m5HideDraftPill();
+    if (!opts.skipDraft) m5RestoreComposerDraft();
+    m5ApplyCwDefault();
+    if (typeof updateCharCount === 'function') updateCharCount();
+    setTimeout(() => {
+        const ta = document.getElementById('composer-text');
+        if (ta) ta.focus();
+    }, 60);
+}
+
+function m5MinimizeComposer() {
+    if (typeof isComposerZenActive === 'function' && isComposerZenActive()) toggleComposerZen(false);
+    m5CloseVisibilityMenu();
+    const t = m5GetFloatingTarget();
+    if (!t) return;
+    m5ComposerMinimized = true;
+    if (t.type === 'modal') {
+        t.el.style.display = 'none';
+    } else {
+        m5EnsureInlineFloatingHeader(t.el);
+        t.el.classList.add('m5-floating', 'm5-minimized');
+    }
+    if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
+    m5ShowDraftPill();
+}
+
+function m5RestoreMinimizedComposer() {
+    const t = m5GetFloatingTarget();
+    m5ComposerMinimized = false;
+    if (t) {
+        if (t.type === 'modal') {
+            t.el.style.display = 'flex';
+        } else {
+            t.el.classList.add('m5-floating');
+            t.el.classList.remove('m5-minimized');
+        }
+    }
+    m5HideDraftPill();
+    setTimeout(() => {
+        const ta = document.getElementById('composer-text');
+        if (ta) ta.focus();
+    }, 40);
+}
+
+function m5GetDraftPill() {
+    let pill = document.getElementById('m5-composer-pill');
+    if (!pill) {
+        pill = document.createElement('button');
+        pill.type = 'button';
+        pill.id = 'm5-composer-pill';
+        pill.className = 'auth-only';
+        pill.setAttribute('aria-label', __('m5_restore_draft', 'Restaurar borrador'));
+        pill.title = __('m5_restore_draft', 'Restaurar borrador');
+        pill.innerHTML = `
+            <span class="material-icons-outlined m5-pill-icon" aria-hidden="true">edit_note</span>
+            <span class="m5-pill-label">${escapeHTML(__('m5_draft', 'Borrador'))}</span>
+            <span class="m5-pill-snippet"></span>
+            <span class="material-icons-outlined m5-pill-expand" aria-hidden="true">expand_less</span>`;
+        pill.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            m5RestoreMinimizedComposer();
+        });
+        document.body.appendChild(pill);
+    }
+    return pill;
+}
+
+function m5UpdateDraftPill() {
+    const pill = document.getElementById('m5-composer-pill');
+    if (!pill) return;
+    const ta = document.getElementById('composer-text');
+    const cwT = document.getElementById('composer-cw-text');
+    let text = (ta && ta.value.trim()) || (cwT && cwT.value.trim()) || '';
+    text = text.replace(/\s+/g, ' ');
+    const snippet = text ? (text.length > 40 ? text.slice(0, 40) + '…' : text) : __('m5_draft_empty', '(vacío)');
+    const el = pill.querySelector('.m5-pill-snippet');
+    if (el) el.textContent = snippet;
+}
+
+function m5ShowDraftPill() {
+    const pill = m5GetDraftPill();
+    m5UpdateDraftPill();
+    pill.classList.add('show');
+    document.documentElement.classList.add('m5-composer-minimized');
+}
+
+function m5HideDraftPill() {
+    const pill = document.getElementById('m5-composer-pill');
+    if (pill) pill.classList.remove('show');
+    document.documentElement.classList.remove('m5-composer-minimized');
+}
+
+// Tras publicar / cancelar: acoplar el composer en línea, ocultar la píldora y re-aplicar CW por defecto
+function m5AfterComposerReset() {
+    const card = document.querySelector('#tab-feed > .composer-card');
+    if (card) card.classList.remove('m5-floating', 'm5-minimized');
+    m5ComposerMinimized = false;
+    m5HideDraftPill();
+    m5ApplyCwDefault();
+}
+
+// ---------- Selector de visibilidad (píldora desplegable) ----------
+function m5SyncVisibilityPill() {
+    const sel = document.getElementById('composer-visibility');
+    if (!sel) return;
+    const val = sel.value || 'public';
+    const meta = M5_VISIBILITY_META[val] || M5_VISIBILITY_META.public;
+    const icon = document.getElementById('composer-visibility-icon');
+    if (icon) icon.textContent = meta.icon;
+    const label = document.getElementById('composer-visibility-label');
+    if (label) label.textContent = __(meta.key, meta.def);
+    const pill = document.getElementById('composer-visibility-pill');
+    if (pill) pill.title = __('m5_vis_choose', 'Cambiar visibilidad') + ': ' + __(meta.key, meta.def);
+    document.querySelectorAll('#composer-visibility-menu .m5-vis-option').forEach(opt => {
+        const selected = opt.getAttribute('data-value') === val;
+        opt.classList.toggle('selected', selected);
+        opt.setAttribute('aria-selected', selected ? 'true' : 'false');
+    });
+}
+
+function m5HookVisibilitySelect() {
+    const sel = document.getElementById('composer-visibility');
+    if (!sel || sel._m5Hooked) return;
+    sel._m5Hooked = true;
+    const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    if (desc && desc.get && desc.set) {
+        try {
+            Object.defineProperty(sel, 'value', {
+                configurable: true,
+                get() { return desc.get.call(this); },
+                set(v) {
+                    desc.set.call(this, v);
+                    m5SyncVisibilityPill();
+                }
+            });
+        } catch (e) {}
+    }
+    sel.addEventListener('change', () => {
+        m5SyncVisibilityPill();
+        m5SaveComposerDraftNow();
+    });
+}
+
+function m5CloseVisibilityMenu() {
+    const menu = document.getElementById('composer-visibility-menu');
+    if (menu && !menu.hidden) {
+        menu.hidden = true;
+        const pill = document.getElementById('composer-visibility-pill');
+        if (pill) pill.setAttribute('aria-expanded', 'false');
+    }
+}
+
+function toggleM5VisibilityMenu(event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    const menu = document.getElementById('composer-visibility-menu');
+    const pill = document.getElementById('composer-visibility-pill');
+    if (!menu || !pill) return;
+    if (!menu.hidden) {
+        m5CloseVisibilityMenu();
+        return;
+    }
+    if (menu.parentNode !== document.body) document.body.appendChild(menu);
+    m5SyncVisibilityPill();
+    menu.hidden = false;
+    pill.setAttribute('aria-expanded', 'true');
+    const rect = pill.getBoundingClientRect();
+    const mRect = menu.getBoundingClientRect();
+    let left = rect.left;
+    if (left + mRect.width > window.innerWidth - 12) left = window.innerWidth - mRect.width - 12;
+    if (left < 12) left = 12;
+    let top = rect.top - mRect.height - 6;
+    if (top < 10) top = Math.min(rect.bottom + 6, window.innerHeight - mRect.height - 10);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${Math.max(10, top)}px`;
+    const current = menu.querySelector('.m5-vis-option.selected') || menu.querySelector('.m5-vis-option');
+    if (current) current.focus();
+}
+
+function m5SelectVisibility(value) {
+    const sel = document.getElementById('composer-visibility');
+    if (sel && M5_VISIBILITY_META[value]) {
+        sel.value = value;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    m5CloseVisibilityMenu();
+    const pill = document.getElementById('composer-visibility-pill');
+    if (pill) pill.focus();
+}
+
+// ---------- Menú contextual: hashtags ----------
+function m5FollowedTagSet() {
+    const list = (Array.isArray(window.KUTSOCIAL_USER_HASHTAGS) ? window.KUTSOCIAL_USER_HASHTAGS : []);
+    return new Set(list.map(t => String((t && t.name) || t || '').replace(/^#/, '').toLowerCase()));
+}
+
+function m5AppendHashtagMenuItems(menu, toot) {
+    const tags = Array.isArray(toot.tags) ? toot.tags : [];
+    const seen = new Set();
+    const names = [];
+    tags.forEach(t => {
+        const n = String((t && t.name) || t || '').replace(/^#/, '').trim();
+        const k = n.toLowerCase();
+        if (n && !seen.has(k)) {
+            seen.add(k);
+            names.push(n);
+        }
+    });
+    if (names.length === 0) return;
+
+    const sep = document.createElement('div');
+    sep.style = 'height: 1px; background: var(--border-color); margin: 4px 0;';
+    menu.appendChild(sep);
+
+    const followed = m5FollowedTagSet();
+    names.slice(0, 6).forEach(name => {
+        const isFollowing = followed.has(name.toLowerCase());
+        const btn = document.createElement('button');
+        const label = isFollowing
+            ? __('m5_unfollow_tag', 'Dejar de seguir #:tag', { tag: name })
+            : __('m5_follow_tag', 'Seguir #:tag', { tag: name });
+        btn.innerHTML = `<span class="material-icons-outlined">${isFollowing ? 'tag' : 'add'}</span> <span>${escapeHTML(label)}</span>`;
+        setupMenuBtn(btn, async () => {
+            m5CloseActiveTootMenu();
+            const action = isFollowing ? 'unfollow' : 'follow';
+            try {
+                const res = await fetch(`/api/v1/tags/${encodeURIComponent(name)}/${action}`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                let list = Array.isArray(window.KUTSOCIAL_USER_HASHTAGS) ? window.KUTSOCIAL_USER_HASHTAGS.slice() : [];
+                list = list.filter(t => String((t && t.name) || t || '').replace(/^#/, '').toLowerCase() !== name.toLowerCase());
+                if (!isFollowing) list.unshift(name);
+                window.KUTSOCIAL_USER_HASHTAGS = list;
+                try { followedTags = list.slice(); } catch (e) {}
+                m5Toast(isFollowing
+                    ? __('m5_tag_unfollowed', 'Has dejado de seguir #:tag', { tag: name })
+                    : __('m5_tag_followed', 'Ahora sigues #:tag', { tag: name }));
+            } catch (e) {
+                console.error(e);
+                alert(__('error', 'Error'));
+            }
+        });
+        menu.appendChild(btn);
+    });
+}
+
+// ---------- Menú contextual: ocultar / mostrar impulsos ----------
+async function m5SetShowReblogs(account, show) {
+    const acct = account.acct || account.username || '';
+    try {
+        const res = await fetch(`/api/v1/accounts/${encodeURIComponent(account.id)}/follow`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ reblogs: !!show })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const rel = await res.json().catch(() => null);
+        window.__tootRelCache = window.__tootRelCache || {};
+        if (rel && rel.id) {
+            window.__tootRelCache[String(account.id)] = rel;
+        } else {
+            delete window.__tootRelCache[String(account.id)];
+        }
+        try { sessionStorage.removeItem('kutsocial_home_cache_v1'); } catch (e) {}
+        if (!show) {
+            const homeFeed = document.getElementById('feed-home');
+            if (homeFeed) {
+                homeFeed.querySelectorAll('.toot-card').forEach(c => {
+                    if (c._m5RebloggedBy && String(c._m5RebloggedBy.id) === String(account.id)) c.remove();
+                });
+            }
+        }
+        m5Toast(show
+            ? __('m5_boosts_shown', 'Volverás a ver los impulsos de @:acct en Inicio', { acct: acct })
+            : __('m5_boosts_hidden', 'Ya no verás los impulsos de @:acct en Inicio', { acct: acct }));
+    } catch (e) {
+        console.error(e);
+        alert(__('error', 'Error'));
+    }
+}
+
+function m5BuildReblogToggleItem(account, rel) {
+    const showing = !rel || rel.showing_reblogs !== false;
+    const acct = account.acct || account.username || '';
+    const btn = document.createElement('button');
+    const label = showing
+        ? __('m5_hide_boosts', 'Ocultar impulsos de @:acct', { acct: acct })
+        : __('m5_show_boosts', 'Mostrar impulsos de @:acct', { acct: acct });
+    btn.innerHTML = `<span class="material-icons-outlined">${showing ? 'repeat_one' : 'repeat'}</span> <span>${escapeHTML(label)}</span>`;
+    setupMenuBtn(btn, () => {
+        m5CloseActiveTootMenu();
+        m5SetShowReblogs(account, !showing);
+    });
+    return btn;
+}
+
+function m5AppendBoosterReblogItem(menu, booster, rect) {
+    const key = String(booster.id);
+    window.__tootRelCache = window.__tootRelCache || {};
+    const box = document.createElement('div');
+    box.style = 'display: flex; flex-direction: column;';
+    menu.appendChild(box);
+    const render = (rel) => {
+        box.innerHTML = '';
+        if (rel && rel.following) {
+            box.appendChild(m5BuildReblogToggleItem(booster, rel));
+            adjustMenuPosition(menu, rect);
+        }
+    };
+    if (window.__tootRelCache[key]) {
+        render(window.__tootRelCache[key]);
+        return;
+    }
+    fetch(`/api/v1/accounts/relationships?id[]=${encodeURIComponent(booster.id)}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+    }).then(r => r.ok ? r.json() : null).then(rels => {
+        const fresh = rels && rels[0] ? rels[0] : null;
+        if (!fresh) return;
+        window.__tootRelCache[key] = fresh;
+        if (activeTootOptionsMenu !== menu || !box.parentNode) return;
+        render(fresh);
+    }).catch(() => {});
+}
+
+// ---------- Preferencias (página de Preferencias) ----------
+function m5InitPreferenceCheckboxes() {
+    const bind = (id, key, def, onChange) => {
+        const cb = document.getElementById(id);
+        if (!cb) return;
+        cb.checked = m5Pref(key, def);
+        cb.addEventListener('change', () => {
+            try { localStorage.setItem(key, cb.checked ? 'true' : 'false'); } catch (e) {}
+            if (onChange) onChange(cb.checked);
+        });
+    };
+    const resetHomeCache = () => {
+        try { sessionStorage.removeItem('kutsocial_home_cache_v1'); } catch (e) {}
+    };
+    bind('pref-home-show-own-posts', 'kutsocial_home_show_own_posts', true, resetHomeCache);
+    bind('pref-home-show-own-reblogs', 'kutsocial_home_show_own_reblogs', false, resetHomeCache);
+    bind('pref-default-cw', 'kutsocial_default_cw', false, (on) => {
+        if (on) m5ApplyCwDefault();
+    });
+}
+
+// ---------- Inicialización ----------
+(function m5WrapComposerFunctions() {
+    if (typeof cancelComposerContext === 'function' && !cancelComposerContext._m5Wrapped) {
+        const origCancel = cancelComposerContext;
+        const wrappedCancel = function () {
+            const r = origCancel.apply(this, arguments);
+            m5AfterComposerReset();
+            return r;
+        };
+        wrappedCancel._m5Wrapped = true;
+        window.cancelComposerContext = wrappedCancel;
+    }
+    if (typeof toggleComposerCW === 'function' && !toggleComposerCW._m5Wrapped) {
+        const origCW = toggleComposerCW;
+        const wrappedCW = function () {
+            const r = origCW.apply(this, arguments);
+            m5SaveComposerDraftNow();
+            return r;
+        };
+        wrappedCW._m5Wrapped = true;
+        window.toggleComposerCW = wrappedCW;
+    }
+    // Responder / citar / editar con el composer en línea minimizado: restaurarlo
+    ['initReplyToToot', 'initQuoteToot', 'initEditToot'].forEach(fnName => {
+        const orig = window[fnName];
+        if (typeof orig !== 'function' || orig._m5Wrapped) return;
+        const wrapped = function () {
+            const r = orig.apply(this, arguments);
+            const card = document.querySelector('#tab-feed > .composer-card');
+            if (card && card.classList.contains('m5-minimized')) {
+                m5RestoreMinimizedComposer();
+            }
+            return r;
+        };
+        wrapped._m5Wrapped = true;
+        window[fnName] = wrapped;
+    });
+})();
+
+window.addEventListener('DOMContentLoaded', () => {
+    m5HookVisibilitySelect();
+    m5SyncVisibilityPill();
+    m5InitPreferenceCheckboxes();
+
+    const ta = document.getElementById('composer-text');
+    if (ta) {
+        ta.addEventListener('input', m5SaveComposerDraftNow);
+        if (token) {
+            m5RestoreComposerDraft();
+            m5ApplyCwDefault();
+        }
+    }
+    const cwT = document.getElementById('composer-cw-text');
+    if (cwT) cwT.addEventListener('input', m5SaveComposerDraftNow);
+
+    const modal = document.getElementById('modal-composer');
+    if (modal && window.MutationObserver) {
+        new MutationObserver(() => {
+            const shown = modal.style.display && modal.style.display !== 'none';
+            if (shown) {
+                m5ComposerMinimized = false;
+                m5HideDraftPill();
+            } else if (!m5ComposerMinimized) {
+                m5HideDraftPill();
+                m5CloseVisibilityMenu();
+            }
+        }).observe(modal, { attributes: true, attributeFilter: ['style'] });
+    }
+
+    document.addEventListener('click', (e) => {
+        const menu = document.getElementById('composer-visibility-menu');
+        if (menu && !menu.hidden && !menu.contains(e.target) && !e.target.closest('#composer-visibility-pill')) {
+            m5CloseVisibilityMenu();
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        const menu = document.getElementById('composer-visibility-menu');
+        if (!menu || menu.hidden) return;
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            m5CloseVisibilityMenu();
+            const pill = document.getElementById('composer-visibility-pill');
+            if (pill) pill.focus();
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            const opts = Array.from(menu.querySelectorAll('.m5-vis-option'));
+            const idx = opts.indexOf(document.activeElement);
+            const next = e.key === 'ArrowDown' ? (idx + 1) % opts.length : (idx - 1 + opts.length) % opts.length;
+            if (opts[next]) {
+                e.preventDefault();
+                opts[next].focus();
+            }
+        }
+    }, true);
+});
 
 // ==========================================
 // GIPHY GIF Picker support
@@ -8283,7 +8979,7 @@ function onHomeFilterChange() {
 }
 
 function openComposerWithMention(prefix, visibility) {
-    if (typeof openM5NewPost === 'function') openM5NewPost();
+    if (typeof openM5NewPost === 'function') openM5NewPost({ skipDraft: true });
     const textarea = document.getElementById('composer-text');
     if (textarea) {
         textarea.value = prefix;
@@ -8423,3 +9119,124 @@ async function switchExploreTab(tab) {
         container.innerHTML = `<div style="text-align:center; padding: 30px; color: var(--error, #ef4444);">${__('explore_error', 'Error al cargar Explorar.')}</div>`;
     }
 }
+
+// ==========================================================================
+// Apariencia: modo claro/oscuro, acento, contraste (aplicación en vivo)
+// Mantiene los mismos atributos que el script inline de layout.php.
+// ==========================================================================
+function applyAppearancePreferences() {
+    const root = document.documentElement;
+    let ls = null;
+    try { ls = window.localStorage; } catch (e) { ls = null; }
+    const get = (k, d) => { try { const v = ls ? ls.getItem(k) : null; return v === null ? d : v; } catch (e) { return d; } };
+    const mq = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
+
+    const mode = get('kutsocial_color_mode', 'dark');
+    root.setAttribute('data-color-mode', mode === 'auto' ? (mq('(prefers-color-scheme: light)') ? 'light' : 'dark') : mode);
+    root.setAttribute('data-accent', get('kutsocial_accent_color', 'indigo'));
+    const contrast = get('kutsocial_contrast', 'auto');
+    root.setAttribute('data-contrast', contrast === 'auto' ? (mq('(prefers-contrast: more)') ? 'high' : 'normal') : contrast);
+    root.setAttribute('data-emoji-style', get('kutsocial_emoji_style', 'auto'));
+
+    const flag = (key, attr, onWhen) => {
+        if (get(key, null) === onWhen) root.setAttribute(attr, '1');
+        else root.removeAttribute(attr);
+    };
+    flag('kutsocial_reduce_motion', 'data-reduce-motion', 'true');
+    flag('kutsocial_system_font', 'data-system-font', 'true');
+    flag('kutsocial_system_scrollbar', 'data-system-scrollbar', 'true');
+    flag('kutsocial_show_stats', 'data-hide-stats', 'false');
+}
+window.applyAppearancePreferences = applyAppearancePreferences;
+
+function initAppearanceSettingsUI() {
+    const getLS = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
+    const setLS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+    const radioGroups = {
+        appearance_mode: ['kutsocial_color_mode', 'dark'],
+        appearance_accent: ['kutsocial_accent_color', 'indigo'],
+        appearance_contrast: ['kutsocial_contrast', 'auto'],
+        appearance_emoji_style: ['kutsocial_emoji_style', 'auto']
+    };
+    const checkboxes = {
+        'pref-reduce-motion': ['kutsocial_reduce_motion', false],
+        'pref-system-font': ['kutsocial_system_font', false],
+        'pref-system-scrollbar': ['kutsocial_system_scrollbar', false]
+    };
+
+    // Sincroniza el estado visual de los controles (se puede llamar varias veces)
+    Object.keys(radioGroups).forEach(name => {
+        const [key, def] = radioGroups[name];
+        const current = getLS(key, def);
+        document.querySelectorAll(`input[type="radio"][name="${name}"]`).forEach(r => { r.checked = (r.value === current); });
+    });
+    Object.keys(checkboxes).forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const [key, def] = checkboxes[id];
+        const raw = getLS(key, null);
+        el.checked = raw === null ? def : raw === 'true';
+    });
+    const tzSelect = document.getElementById('appearance-timezone-select');
+    if (tzSelect && !tzSelect.dataset.kutTzFilled) {
+        tzSelect.dataset.kutTzFilled = '1';
+        let zones = ['UTC', 'America/Havana', 'America/Mexico_City', 'America/New_York', 'America/Bogota', 'America/Lima', 'America/Santiago', 'America/Argentina/Buenos_Aires', 'Europe/Madrid', 'Europe/London'];
+        if (typeof Intl !== 'undefined' && typeof Intl.supportedValuesOf === 'function') {
+            try { zones = Intl.supportedValuesOf('timeZone'); } catch (e) {}
+        }
+        const existing = new Set(Array.from(tzSelect.options).map(o => o.value));
+        zones.forEach(z => {
+            if (existing.has(z)) return;
+            const opt = document.createElement('option');
+            opt.value = z;
+            opt.textContent = z;
+            tzSelect.appendChild(opt);
+        });
+        tzSelect.value = getLS('kutsocial_timezone', 'auto');
+    }
+
+    if (window.__kutAppearanceBound) return;
+    window.__kutAppearanceBound = true;
+
+    // Delegación: funciona aunque la vista de ajustes se renderice más tarde
+    document.addEventListener('change', (ev) => {
+        const t = ev.target;
+        if (!t || t.tagName !== 'INPUT' && t.tagName !== 'SELECT') return;
+        if (t.type === 'radio' && radioGroups[t.name] && t.checked) {
+            setLS(radioGroups[t.name][0], t.value);
+            applyAppearancePreferences();
+        } else if (t.type === 'checkbox' && checkboxes[t.id]) {
+            setLS(checkboxes[t.id][0], t.checked ? 'true' : 'false');
+            applyAppearancePreferences();
+        } else if (t.id === 'appearance-timezone-select') {
+            setLS('kutsocial_timezone', t.value);
+        }
+    });
+
+    if (window.matchMedia) {
+        const onScheme = () => { if (getLS('kutsocial_color_mode', 'dark') === 'auto') applyAppearancePreferences(); };
+        const onContrast = () => { if (getLS('kutsocial_contrast', 'auto') === 'auto') applyAppearancePreferences(); };
+        const listen = (q, fn) => {
+            const m = window.matchMedia(q);
+            if (m.addEventListener) m.addEventListener('change', fn);
+            else if (m.addListener) m.addListener(fn);
+        };
+        listen('(prefers-color-scheme: light)', onScheme);
+        listen('(prefers-contrast: more)', onContrast);
+    }
+
+    // Sincroniza entre pestañas
+    window.addEventListener('storage', (ev) => {
+        if (ev.key && ev.key.indexOf('kutsocial_') === 0) {
+            applyAppearancePreferences();
+            initAppearanceSettingsUI();
+        }
+    });
+}
+window.initAppearanceSettingsUI = initAppearanceSettingsUI;
+
+(function bootAppearance() {
+    const run = () => { applyAppearancePreferences(); initAppearanceSettingsUI(); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+    else run();
+})();

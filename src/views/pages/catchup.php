@@ -10,7 +10,7 @@
 
     <!-- Panel de Ayuda explicativo -->
     <div id="catchup-help" style="display: none; background: rgba(99, 102, 241, 0.03); border: 1px solid rgba(99, 102, 241, 0.15); border-radius: 12px; padding: 16px; margin-bottom: 22px; font-size: 13.5px; line-height: 1.5; color: var(--text-color);">
-        <p style="margin-bottom: 8px; font-weight: 600; color: #818cf8; display: flex; align-items: center; gap: 5px;">
+        <p style="margin-bottom: 8px; font-weight: 600; color: var(--primary-text); display: flex; align-items: center; gap: 5px;">
             <span class="material-icons-outlined" style="font-size: 16px;">info</span> ¿Cómo funciona?
         </p>
         <p style="color: var(--text-muted); margin-bottom: 8px;">
@@ -27,7 +27,7 @@
         <p style="color: var(--text-muted); font-size: 14.5px; margin-bottom: 35px;">Selecciona el intervalo de tiempo que quieres revisar:</p>
 
         <!-- Contenedor del Deslizador -->
-        <div style="background: var(--card-bg); backdrop-filter: blur(15px); border: 1px solid var(--border-color); border-radius: 20px; padding: 30px; max-width: 500px; margin: 0 auto 35px auto; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);">
+        <div style="background: var(--card-bg); backdrop-filter: blur(15px); border: 1px solid var(--border-color); border-radius: 20px; padding: 30px; max-width: 500px; margin: 0 auto 35px auto; box-shadow: 0 12px 40px var(--shadow-color);">
             <div style="margin-bottom: 25px; position: relative;">
                 <input type="range" id="catchup-range-slider" min="0" max="8" value="3" class="catchup-slider-input" style="width: 100%; height: 6px; border-radius: 3px; outline: none; cursor: pointer;" oninput="updateCatchUpSliderLabel()">
                 <!-- Marcas de ticks -->
@@ -44,7 +44,7 @@
                 </div>
             </div>
             
-            <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255,255,255,0.03); border-radius: 12px; padding: 15px; margin-bottom: 30px;">
+            <div style="background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: 12px; padding: 15px; margin-bottom: 30px;">
                 <div id="catchup-slider-text" style="font-size: 18px; font-weight: 600; color: var(--text-color);">las últimas 6 horas</div>
                 <div id="catchup-slider-date" style="font-size: 12.5px; color: var(--text-muted); margin-top: 5px; font-family: monospace;">-</div>
             </div>
@@ -77,18 +77,18 @@
                 <span class="material-icons-outlined" style="color: var(--secondary); font-size: 18px;">date_range</span>
                 <span id="catchup-active-time-range" style="font-size: 14.5px; font-weight: 600; color: var(--text-color); font-family: inherit;">-</span>
             </div>
-            <button onclick="backToCatchUpSetup()" class="btn-catchup-secondary" style="background: rgba(255,255,255,0.03); color: var(--text-color); border: 1px solid var(--border-color); padding: 7px 15px; border-radius: 16px; font-size: 12.5px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 500; transition: all 0.2s;">
+            <button onclick="backToCatchUpSetup()" class="btn-catchup-secondary" style="background: var(--surface-subtle); color: var(--text-color); border: 1px solid var(--border-color); padding: 7px 15px; border-radius: 16px; font-size: 12.5px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 500; transition: all 0.2s;">
                 <span class="material-icons-outlined" style="font-size: 15px;">arrow_back</span> Cambiar intervalo
             </button>
         </div>
 
         <!-- Histograma de Actividad (Gráfico) -->
-        <div id="catchup-chart-container" style="background: rgba(255,255,255,0.015); border: 1px solid var(--border-color); border-radius: 14px; padding: 16px 20px; margin-bottom: 22px;">
+        <div id="catchup-chart-container" style="background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: 14px; padding: 16px 20px; margin-bottom: 22px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                 <span style="font-size: 11.5px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.8px;">Distribución de actividad</span>
                 <span id="catchup-chart-info" style="font-size: 11px; color: var(--text-muted); font-family: monospace;">-</span>
             </div>
-            <div id="catchup-bars" style="display: flex; align-items: flex-end; justify-content: space-between; height: 60px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); gap: 4px;">
+            <div id="catchup-bars" style="display: flex; align-items: flex-end; justify-content: space-between; height: 60px; padding: 6px 0; border-bottom: 1px solid var(--border-color); gap: 4px;">
                 <!-- Columnas inyectadas dinámicamente -->
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); margin-top: 5px; font-weight: 500;">
@@ -114,7 +114,7 @@
         </div>
 
         <!-- Fila de Autores más Activos -->
-        <div style="background: rgba(255, 255, 255, 0.01); border: 1px solid var(--border-color); border-radius: 14px; padding: 15px 18px; margin-bottom: 22px;">
+        <div style="background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: 14px; padding: 15px 18px; margin-bottom: 22px;">
             <div style="font-size: 11.5px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.8px; margin-bottom: 12px;">Autores más activos</div>
             <div id="catchup-users-row" style="display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin;">
                 <!-- Burbujas de usuario con conteo de posts -->

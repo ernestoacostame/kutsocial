@@ -8,7 +8,7 @@
         padding: 12px 16px !important;
         margin: 0 !important;
         border: none !important;
-        border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+        border-bottom: 1px solid var(--border-color) !important;
         border-radius: 0 !important;
         background: transparent !important;
     }
@@ -37,7 +37,7 @@
         cursor: pointer !important;
     }
     #home-timeline-header .home-filter-btn:hover {
-        background: rgba(255,255,255,0.12) !important;
+        background: var(--surface-active) !important;
     }
     #home-timeline-header .home-filter-btn .material-icons-outlined {
         font-size: 18px !important;
@@ -48,11 +48,11 @@
         right: 0 !important;
         top: 40px !important;
         width: 220px !important;
-        background: #181b24 !important;
-        border: 1px solid rgba(255,255,255,0.15) !important;
+        background: var(--menu-bg) !important;
+        border: 1px solid var(--border-strong) !important;
         border-radius: 12px !important;
         padding: 8px 12px !important;
-        box-shadow: 0 12px 32px rgba(0,0,0,0.45) !important;
+        box-shadow: 0 12px 32px var(--shadow-color) !important;
         z-index: 200 !important;
     }
     #home-timeline-header .home-filter-row {
@@ -69,7 +69,7 @@
     #home-timeline-header .home-filter-row input[type="checkbox"] {
         width: 17px !important;
         height: 17px !important;
-        accent-color: #858afa !important;
+        accent-color: var(--primary) !important;
         cursor: pointer !important;
         margin: 0 !important;
     }

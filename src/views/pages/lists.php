@@ -4,7 +4,7 @@
             <span class="material-icons-outlined" style="color: var(--primary); font-size: 24px;">format_list_bulleted</span> Mis Listas
         </h2>
         <div style="display: flex; gap: 12px; align-items: center;">
-            <button type="button" onclick="showImportListsModal()" class="btn-publish" style="width: auto; padding: 8px 16px; font-size: 13.5px; display: inline-flex; align-items: center; gap: 7px; margin: 0; box-shadow: none; background: rgba(255,255,255,0.06); border: 1px solid var(--border-color); color: var(--text-color); cursor: pointer; border-radius: 10px;">
+            <button type="button" onclick="showImportListsModal()" class="btn-publish" style="width: auto; padding: 8px 16px; font-size: 13.5px; display: inline-flex; align-items: center; gap: 7px; margin: 0; box-shadow: none; background: var(--surface-hover); border: 1px solid var(--border-color); color: var(--text-color); cursor: pointer; border-radius: 10px;">
                 <span class="material-icons-outlined" style="font-size: 18px;">upload_file</span> Importar
             </button>
             <button type="button" onclick="showCreateListModal()" class="btn-publish" style="width: auto; padding: 8px 16px; font-size: 13.5px; display: inline-flex; align-items: center; gap: 7px; margin: 0; box-shadow: none; border-radius: 10px;">

@@ -3,7 +3,7 @@
         <h2 style="margin: 0; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
             <span class="material-icons-outlined" style="color: var(--primary);">tune</span> <?= __('profile_settings_and_data') ?>
         </h2>
-        <div class="pill-toggle-group" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border-color); flex-shrink: 0;">
+        <div class="pill-toggle-group" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: var(--surface-hover); border: 1px solid var(--border-color); flex-shrink: 0;">
             <button type="button" id="btn-subtab-profile-edit" onclick="switchProfileSettingsTab('edit')" class="profile-subtab-btn active">
                 <span>👤</span> <span><?= __('profile_tab_profile') ?></span>
             </button>
@@ -64,7 +64,7 @@
                 <?php endfor; ?>
             </div>
             
-            <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 20px; margin-bottom: 24px; line-height: 1.5; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); padding: 14px 16px; border-radius: 8px;">
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 20px; margin-bottom: 24px; line-height: 1.5; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 14px 16px; border-radius: 8px;">
                 <?= str_replace(':url', '<code id="profile-verification-url-preview">' . htmlspecialchars($localUser['url'] ?? '') . '</code>', __('profile_verification_tip')) ?>
             </p>
 
@@ -75,7 +75,7 @@
         <!-- Subtab 2: Privacidad -->
         <div id="subtab-content-profile-privacy" style="display: none;">
             <h3 style="font-size: 13.5px; color: var(--text-muted); margin-top: 5px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;"><?= __('profile_privacy_settings') ?></h3>
-            <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
+            <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
                 <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; text-transform: none; font-weight: normal; color: var(--text-color); font-size: 14px; line-height: 1.4; margin: 0;">
                     <input type="checkbox" id="profile-discoverable" name="discoverable" style="width: auto;" <?= ($localUser['discoverable'] ?? 0) ? 'checked' : '' ?>>
                     <span><?= __('profile_privacy_discoverable') ?></span>
@@ -99,10 +99,10 @@
             </div>
             
             <h3 style="font-size: 13.5px; color: var(--text-muted); margin-top: 28px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;"><?= __('profile_publication_preferences') ?></h3>
-            <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
+            <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
                 <div>
                     <label for="pref-default-visibility" style="display: block; margin-bottom: 8px; font-size: 13.5px; font-weight: 600; color: var(--text-color); text-transform: none;"><?= __('pref_default_visibility', 'Visibilidad predeterminada al publicar') ?></label>
-                    <select id="pref-default-visibility" style="max-width: 320px; width: 100%; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; color: var(--text-color);">
+                    <select id="pref-default-visibility" style="max-width: 320px; width: 100%; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; color: var(--text-color);">
                         <option value="public"><?= __('vis_public', 'Público') ?></option>
                         <option value="unlisted"><?= __('vis_unlisted', 'Sin listar') ?></option>
                         <option value="private"><?= __('vis_private', 'Solo seguidores') ?></option>
@@ -117,10 +117,26 @@
                     <input type="checkbox" id="pref-warn-delete" style="width: auto;">
                     <span><?= __('pref_warn_delete_desc', 'Advertir antes de eliminar una publicación') ?></span>
                 </label>
+                <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; text-transform: none; font-weight: normal; color: var(--text-color); font-size: 14px; line-height: 1.4; margin: 0;">
+                    <input type="checkbox" id="pref-default-cw" style="width: auto;">
+                    <span><?= __('pref_default_cw', 'Aviso de contenido (CW) activado por defecto') ?></span>
+                </label>
+            </div>
+
+            <h3 style="font-size: 13.5px; color: var(--text-muted); margin-top: 28px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;"><?= __('pref_home_feed_title', 'Línea de Inicio') ?></h3>
+            <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
+                <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; text-transform: none; font-weight: normal; color: var(--text-color); font-size: 14px; line-height: 1.4; margin: 0;">
+                    <input type="checkbox" id="pref-home-show-own-posts" style="width: auto;" checked>
+                    <span><?= __('pref_home_show_own_posts', 'Mostrar mis propias publicaciones en Inicio') ?></span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; text-transform: none; font-weight: normal; color: var(--text-color); font-size: 14px; line-height: 1.4; margin: 0;">
+                    <input type="checkbox" id="pref-home-show-own-reblogs" style="width: auto;">
+                    <span><?= __('pref_home_show_own_reblogs', 'Mostrar mis propios impulsos en Inicio') ?></span>
+                </label>
             </div>
 
             <h3 style="font-size: 13.5px; color: var(--text-muted); margin-top: 28px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;"><?= __('profile_timeline_preferences') ?></h3>
-            <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
+            <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
                 <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; text-transform: none; font-weight: normal; color: var(--text-color); font-size: 14px; line-height: 1.4; margin: 0;">
                     <input type="checkbox" id="pref-auto-scroll-new" style="width: auto;">
                     <span><?= __('pref_auto_scroll_new_desc') ?></span>
@@ -139,7 +155,7 @@
                 </label>
                 <div style="margin-top: 4px;">
                     <label for="pref-media-display" style="display: block; margin-bottom: 8px; font-size: 13.5px; font-weight: 600; color: var(--text-color); text-transform: none;"><?= __('pref_media_display', 'Visualización de medios sensibles') ?></label>
-                    <select id="pref-media-display" style="max-width: 340px; width: 100%; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; color: var(--text-color);">
+                    <select id="pref-media-display" style="max-width: 340px; width: 100%; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; color: var(--text-color);">
                         <option value="warn_sensitive"><?= __('pref_media_warn_sensitive', 'Advertir antes de mostrar medios marcados como sensibles') ?></option>
                         <option value="warn_all"><?= __('pref_media_warn_all', 'Advertir antes de mostrar todos los medios') ?></option>
                         <option value="show_all"><?= __('pref_media_show_all', 'Mostrar todos los medios sin advertencia') ?></option>
@@ -148,9 +164,9 @@
             </div>
 
             <h3 style="font-size: 13.5px; color: var(--text-muted); margin-top: 28px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;"><?= __('profile_interface_language') ?></h3>
-            <div style="margin-bottom: 24px; background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
+            <div style="margin-bottom: 24px; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
                 <label for="select-profile-language" style="display: block; margin-bottom: 10px; font-size: 14px; color: var(--text-color); text-transform: none;"><?= __('profile_interface_language_desc') ?></label>
-                <select id="select-profile-language" onchange="window.location.href='/lang/' + this.value" style="max-width: 280px; width: 100%; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; color: white;">
+                <select id="select-profile-language" onchange="window.location.href='/lang/' + this.value" style="max-width: 280px; width: 100%; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; color: var(--text-color);">
                     <option value="es" <?= \KutSocial\I18n::getLang() === 'es' ? 'selected' : '' ?>><?= __('spanish') ?> (Spanish)</option>
                     <option value="en" <?= \KutSocial\I18n::getLang() === 'en' ? 'selected' : '' ?>><?= __('english') ?> (English)</option>
                 </select>
@@ -180,7 +196,7 @@
     <!-- Subtab 3: Apariencia -->
     <div id="subtab-content-profile-appearance" style="display: none;">
         <h3 style="font-size: 13.5px; color: var(--text-muted); margin-top: 5px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;"><?= __('appearance_theme_and_colors', 'Tema y colores') ?></h3>
-        <div style="display: flex; flex-direction: column; gap: 18px; margin-bottom: 24px; background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
+        <div style="display: flex; flex-direction: column; gap: 18px; margin-bottom: 24px; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
             <div>
                 <label style="display: block; font-size: 13.5px; font-weight: 600; color: var(--text-color); margin-bottom: 8px;"><?= __('appearance_mode', 'Modo') ?></label>
                 <div style="display: flex; gap: 18px; flex-wrap: wrap;">
@@ -220,14 +236,14 @@
 
             <div>
                 <label for="appearance-timezone-select" style="display: block; font-size: 13.5px; font-weight: 600; color: var(--text-color); margin-bottom: 8px;"><?= __('appearance_timezone', 'Zona horaria') ?></label>
-                <select id="appearance-timezone-select" style="max-width: 340px; width: 100%; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; color: var(--text-color);">
+                <select id="appearance-timezone-select" style="max-width: 340px; width: 100%; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; color: var(--text-color);">
                     <option value="auto"><?= __('appearance_timezone_auto', 'Automática (navegador)') ?></option>
                 </select>
             </div>
         </div>
 
         <h3 style="font-size: 13.5px; color: var(--text-muted); margin-top: 22px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;"><?= __('appearance_animations_a11y', 'Animaciones y accesibilidad') ?></h3>
-        <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 20px; background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
+        <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 20px; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
             <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; text-transform: none; font-weight: normal; color: var(--text-color); font-size: 14px; margin: 0;">
                 <input type="checkbox" id="pref-reduce-motion" style="width: auto;">
                 <span><?= __('pref_reduce_motion', 'Reducir movimiento en animaciones') ?></span>
@@ -247,7 +263,7 @@
     <!-- Subtab 4: Importar & Exportar -->
     <div id="subtab-content-profile-import" style="display: none;">
         <!-- Exportar -->
-        <div style="background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; margin-bottom: 25px;">
+        <div style="background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; margin-bottom: 25px;">
             <h4 style="font-size: 14px; margin-bottom: 6px; color: var(--text-color);">📤 <?= __('profile_export_title') ?></h4>
             <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 15px;">
                 <?= __('profile_export_desc') ?>
@@ -266,7 +282,7 @@
         </div>
 
         <!-- Importar -->
-        <div style="background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; margin-bottom: 25px;">
+        <div style="background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; margin-bottom: 25px;">
             <h4 style="font-size: 14px; margin-bottom: 6px; color: var(--text-color);">📥 <?= __('profile_import_title') ?></h4>
             <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 15px;">
                 <?= __('profile_import_desc') ?>
@@ -275,19 +291,19 @@
                 <div style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 200px;">
                         <label for="import-type" style="margin-bottom: 6px;"><?= __('profile_import_data_type') ?></label>
-                        <select id="import-type" name="type" style="width:100%; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; color: white; font-family: inherit;">
-                            <option value="follows" style="background:#161c26;"><?= __('profile_import_opt_follows') ?></option>
-                            <option value="lists" style="background:#161c26;"><?= __('profile_import_opt_lists') ?></option>
-                            <option value="mutes" style="background:#161c26;"><?= __('profile_import_opt_mutes') ?></option>
-                            <option value="blocks" style="background:#161c26;"><?= __('profile_import_opt_blocks') ?></option>
-                            <option value="domain_blocks" style="background:#161c26;"><?= __('profile_import_opt_domain_blocks') ?></option>
-                            <option value="bookmarks" style="background:#161c26;"><?= __('profile_import_opt_bookmarks') ?></option>
-                            <option value="filters" style="background:#161c26;"><?= __('profile_import_opt_filters') ?></option>
+                        <select id="import-type" name="type" style="width:100%; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; color: var(--text-color); font-family: inherit;">
+                            <option value="follows" style="background:var(--menu-bg);"><?= __('profile_import_opt_follows') ?></option>
+                            <option value="lists" style="background:var(--menu-bg);"><?= __('profile_import_opt_lists') ?></option>
+                            <option value="mutes" style="background:var(--menu-bg);"><?= __('profile_import_opt_mutes') ?></option>
+                            <option value="blocks" style="background:var(--menu-bg);"><?= __('profile_import_opt_blocks') ?></option>
+                            <option value="domain_blocks" style="background:var(--menu-bg);"><?= __('profile_import_opt_domain_blocks') ?></option>
+                            <option value="bookmarks" style="background:var(--menu-bg);"><?= __('profile_import_opt_bookmarks') ?></option>
+                            <option value="filters" style="background:var(--menu-bg);"><?= __('profile_import_opt_filters') ?></option>
                         </select>
                     </div>
                     <div style="flex: 2; min-width: 250px;">
                         <label for="import-file" style="margin-bottom: 6px;"><?= __('profile_import_file_label_full') ?></label>
-                        <input type="file" id="import-file" name="file" required style="padding: 9px 12px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.05); color: white; border-radius: 10px; font-family: inherit; width: 100%;">
+                        <input type="file" id="import-file" name="file" required style="padding: 9px 12px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); border-radius: 10px; font-family: inherit; width: 100%;">
                     </div>
                     <button type="submit" style="width: auto; margin: 0; padding: 12px 24px; height: 44px;"><?= __('profile_import_submit_btn') ?></button>
                 </div>
@@ -296,7 +312,7 @@
         </div>
 
         <!-- Cola de Procesamiento -->
-        <div style="background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; margin-bottom: 25px;">
+        <div style="background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; margin-bottom: 25px;">
             <h4 style="font-size: 13.5px; margin-bottom: 8px; color: var(--text-color);">⚡ <?= __('profile_queue_title') ?></h4>
             <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 15px;">
                 <?= __('profile_queue_desc') ?>
@@ -308,7 +324,7 @@
         </div>
 
         <!-- Re-enviar Follows Pendientes -->
-        <div style="background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px;">
+        <div style="background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px;">
             <h4 style="font-size: 13.5px; margin-bottom: 8px; color: var(--text-color);">🔄 <?= __('profile_resend_title') ?></h4>
             <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 15px;">
                 <?= __('profile_resend_desc') ?>

@@ -16,6 +16,7 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="stylesheet" href="/assets/pages.css?v=<?= $ver ?>">
     <link id="ui-theme-mastodon-css" rel="stylesheet" href="/assets/theme-mastodon.css?v=<?= $ver ?>" <?= $uiTheme === 'mastodon' ? '' : 'disabled' ?>>
+    <link rel="stylesheet" href="/assets/m5-features.css?v=<?= $ver ?>">
     <link rel="stylesheet" href="/assets/fonts.css?v=<?= $ver ?>">
     <!-- DOMPurify para Saneamiento XSS -->
     <script src="/assets/js/purify.min.js?v=<?= $ver ?>" defer></script>
@@ -78,9 +79,9 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
     <div id="login-container" class="full-screen-container" style="display: none;">
         <div class="login-card">
             <div style="display: flex; justify-content: flex-end; margin-bottom: 10px;">
-                <div style="display: inline-flex; gap: 4px; background: rgba(255,255,255,0.06); padding: 2px 4px; border-radius: 6px; font-size: 11px; font-weight: 700;">
-                    <a href="/lang/es" style="color: white; text-decoration: none; padding: 2px 6px; border-radius: 4px; <?= \KutSocial\I18n::getLang() === 'es' ? 'background: var(--primary);' : 'opacity: 0.6;' ?>">ES</a>
-                    <a href="/lang/en" style="color: white; text-decoration: none; padding: 2px 6px; border-radius: 4px; <?= \KutSocial\I18n::getLang() === 'en' ? 'background: var(--primary);' : 'opacity: 0.6;' ?>">EN</a>
+                <div style="display: inline-flex; gap: 4px; background: var(--surface-hover); padding: 2px 4px; border-radius: 6px; font-size: 11px; font-weight: 700;">
+                    <a href="/lang/es" style="text-decoration: none; padding: 2px 6px; border-radius: 4px; <?= \KutSocial\I18n::getLang() === 'es' ? 'background: var(--primary); color: #fff;' : 'color: var(--text-color); opacity: 0.6;' ?>">ES</a>
+                    <a href="/lang/en" style="text-decoration: none; padding: 2px 6px; border-radius: 4px; <?= \KutSocial\I18n::getLang() === 'en' ? 'background: var(--primary); color: #fff;' : 'color: var(--text-color); opacity: 0.6;' ?>">EN</a>
                 </div>
             </div>
             <img src="/kutsocial_logo.svg" alt="Logo" style="width: 64px; height: 64px; margin: 0 auto 15px auto; display: block;">
@@ -448,7 +449,7 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
                 <h3 class="modal-title" style="margin: 0; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
                     <span class="material-icons-outlined" style="color: var(--primary);">tune</span> <?= __('profile_edit') ?>
                 </h3>
-                <div class="pill-toggle-group" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border-color); flex-shrink: 0;">
+                <div class="pill-toggle-group" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: var(--surface-hover); border: 1px solid var(--border-color); flex-shrink: 0;">
                     <button type="button" id="btn-modal-subtab-profile-edit" onclick="switchModalProfileSettingsTab('edit')" class="profile-subtab-btn active">
                         <span>👤</span> <span><?= __('profile_tab_profile') ?></span>
                     </button>
@@ -514,7 +515,7 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
                         </div>
                     </div>
 
-                    <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 20px; margin-bottom: 24px; line-height: 1.5; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); padding: 14px 16px; border-radius: 8px;">
+                    <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 20px; margin-bottom: 24px; line-height: 1.5; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 14px 16px; border-radius: 8px;">
                         <?= str_replace(':url', '<code id="modal-profile-verification-url-preview"></code>', __('profile_verification_tip')) ?>
                     </p>
 
@@ -528,7 +529,7 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
                 <!-- Subtab 2: Privacidad -->
                 <div id="modal-subtab-content-profile-privacy" style="display: none;">
                     <h3 style="font-size: 13.5px; color: var(--text-muted); margin-top: 5px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;"><?= __('profile_privacy_settings') ?></h3>
-                    <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
+                    <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
                         <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; text-transform: none; font-weight: normal; color: var(--text-color); font-size: 14px; line-height: 1.4; margin: 0;">
                             <input type="checkbox" id="modal-profile-discoverable" name="discoverable" style="width: auto;">
                             <span><?= __('profile_privacy_discoverable') ?></span>
@@ -552,7 +553,7 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
                     </div>
 
                     <h3 style="font-size: 13.5px; color: var(--text-muted); margin-top: 28px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;"><?= __('profile_publication_preferences') ?></h3>
-                    <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
+                    <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
                         <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; text-transform: none; font-weight: normal; color: var(--text-color); font-size: 14px; line-height: 1.4; margin: 0;">
                             <input type="checkbox" id="modal-pref-warn-missing-alt" style="width: auto;">
                             <span><?= __('pref_warn_missing_alt_desc') ?></span>
@@ -560,7 +561,7 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
                     </div>
 
                     <h3 style="font-size: 13.5px; color: var(--text-muted); margin-top: 28px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;"><?= __('profile_timeline_preferences') ?></h3>
-                    <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
+                    <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
                         <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; text-transform: none; font-weight: normal; color: var(--text-color); font-size: 14px; line-height: 1.4; margin: 0;">
                             <input type="checkbox" id="modal-pref-auto-scroll-new" style="width: auto;">
                             <span><?= __('pref_auto_scroll_new_desc') ?></span>
@@ -568,9 +569,9 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
                     </div>
 
                     <h3 style="font-size: 13.5px; color: var(--text-muted); margin-top: 28px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;"><?= __('profile_interface_language') ?></h3>
-                    <div style="margin-bottom: 24px; background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
+                    <div style="margin-bottom: 24px; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 18px; border-radius: 10px;">
                         <label for="modal-select-profile-language" style="display: block; margin-bottom: 10px; font-size: 14px; color: var(--text-color); text-transform: none;"><?= __('profile_interface_language_desc') ?></label>
-                        <select id="modal-select-profile-language" onchange="window.location.href='/lang/' + this.value" style="max-width: 280px; width: 100%; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; color: white;">
+                        <select id="modal-select-profile-language" onchange="window.location.href='/lang/' + this.value" style="max-width: 280px; width: 100%; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; color: var(--text-color);">
                             <option value="es" <?= \KutSocial\I18n::getLang() === 'es' ? 'selected' : '' ?>><?= __('spanish') ?> (Spanish)</option>
                             <option value="en" <?= \KutSocial\I18n::getLang() === 'en' ? 'selected' : '' ?>><?= __('english') ?> (English)</option>
                         </select>
@@ -587,7 +588,7 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
             <!-- Subtab 3: Importar & Exportar -->
             <div id="modal-subtab-content-profile-import" style="display: none;">
                 <!-- Exportar -->
-                <div style="background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; margin-bottom: 25px;">
+                <div style="background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; margin-bottom: 25px;">
                     <h4 style="font-size: 14px; margin-bottom: 6px; color: var(--text-color); font-weight: 700;">📤 <?= __('profile_export_title') ?></h4>
                     <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.5;">
                         <?= __('profile_export_desc') ?>
@@ -606,7 +607,7 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
                 </div>
 
                 <!-- Importar -->
-                <div style="background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; margin-bottom: 25px;">
+                <div style="background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; margin-bottom: 25px;">
                     <h4 style="font-size: 14px; margin-bottom: 6px; color: var(--text-color); font-weight: 700;">📥 <?= __('profile_import_title') ?></h4>
                     <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.5;">
                         <?= __('profile_import_desc') ?>
@@ -615,14 +616,14 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
                         <div style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
                             <div style="flex: 1; min-width: 200px;">
                                 <label for="modal-import-type" style="margin-bottom: 8px;"><?= __('profile_import_data_type') ?></label>
-                                <select id="modal-import-type" name="type" style="width:100%; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; color: white; font-family: inherit;">
-                                    <option value="follows" style="background:#161c26;"><?= __('profile_import_opt_follows') ?></option>
-                                    <option value="followers" style="background:#161c26;"><?= __('profile_import_opt_followers') ?></option>
-                                    <option value="lists" style="background:#161c26;"><?= __('profile_import_opt_lists') ?></option>
-                                    <option value="bookmarks" style="background:#161c26;"><?= __('profile_import_opt_bookmarks') ?></option>
-                                    <option value="blocks" style="background:#161c26;"><?= __('profile_import_opt_blocks') ?></option>
-                                    <option value="mutes" style="background:#161c26;"><?= __('profile_import_opt_mutes') ?></option>
-                                    <option value="domain_blocks" style="background:#161c26;"><?= __('profile_import_opt_domain_blocks') ?></option>
+                                <select id="modal-import-type" name="type" style="width:100%; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; color: var(--text-color); font-family: inherit;">
+                                    <option value="follows" style="background:var(--menu-bg);"><?= __('profile_import_opt_follows') ?></option>
+                                    <option value="followers" style="background:var(--menu-bg);"><?= __('profile_import_opt_followers') ?></option>
+                                    <option value="lists" style="background:var(--menu-bg);"><?= __('profile_import_opt_lists') ?></option>
+                                    <option value="bookmarks" style="background:var(--menu-bg);"><?= __('profile_import_opt_bookmarks') ?></option>
+                                    <option value="blocks" style="background:var(--menu-bg);"><?= __('profile_import_opt_blocks') ?></option>
+                                    <option value="mutes" style="background:var(--menu-bg);"><?= __('profile_import_opt_mutes') ?></option>
+                                    <option value="domain_blocks" style="background:var(--menu-bg);"><?= __('profile_import_opt_domain_blocks') ?></option>
                                 </select>
                             </div>
                             <div style="flex: 1; min-width: 200px;">
@@ -781,7 +782,7 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
                     <?= str_replace(':handle', '<strong id="report-target-handle">@...</strong>', __('report_target_desc')) ?>
                 </p>
 
-                <div id="report-status-preview" style="display: none; background: rgba(0,0,0,0.25); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 12.5px; color: var(--text-muted); max-height: 90px; overflow-y: auto;">
+                <div id="report-status-preview" style="display: none; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 12.5px; color: var(--text-muted); max-height: 90px; overflow-y: auto;">
                 </div>
 
                 <div class="form-group" style="margin-bottom: 12px;">
@@ -816,14 +817,17 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
 
     <?php if (!empty($contentView) && $contentView !== 'feed.php'): ?>
     <!-- Modal Composer para responder o publicar en páginas independientes (Notificaciones, Hilos, etc.) -->
-    <div id="modal-composer" class="modal-overlay" style="display: none; z-index: 2500;" onclick="if(event.target === this) closeComposerModal()">
-        <div class="modal-card" style="max-width: 580px; width: 95%; padding: 0; background: var(--bg-color, #1a1e28); overflow: visible; border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.6);">
+    <div id="modal-composer" class="modal-overlay m5-floating-composer" style="display: none; z-index: 2500;" onclick="if(event.target === this) closeComposerModal()">
+        <div class="modal-card" style="max-width: 580px; width: 95%; padding: 0; background: var(--bg-color, #1a1e28); overflow: visible; border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 10px 40px var(--shadow-color);">
             <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--border-color);">
                 <h3 class="modal-title" style="margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px;">
                     <span class="material-icons-outlined" style="font-size: 18px; color: var(--primary);">reply</span>
                     <span id="modal-composer-title">Responder</span>
                 </h3>
-                <span onclick="closeComposerModal()" style="cursor: pointer; color: var(--text-muted); font-size: 20px; line-height: 1; padding: 2px 6px;">✕</span>
+                <span class="m5-floating-actions">
+                    <button type="button" class="m5-floating-btn" onclick="m5MinimizeComposer()" title="<?= __('m5_minimize', 'Minimizar') ?>" aria-label="<?= __('m5_minimize', 'Minimizar') ?>"><span class="material-icons-outlined">remove</span></button>
+                    <span onclick="closeComposerModal()" style="cursor: pointer; color: var(--text-muted); font-size: 20px; line-height: 1; padding: 2px 6px;">✕</span>
+                </span>
             </div>
             <div style="padding: 15px;">
                 <?php include __DIR__ . '/composer.php'; ?>
@@ -916,7 +920,11 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
             }, 40);
         }
     }
-    function openM5NewPost() {
+    function openM5NewPost(opts) {
+        if (typeof m5OpenFloatingComposer === 'function') {
+            m5OpenFloatingComposer(opts);
+            return;
+        }
         var modal = document.getElementById('modal-composer');
         if (modal) {
             var title = document.getElementById('modal-composer-title');

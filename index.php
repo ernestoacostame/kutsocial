@@ -42,6 +42,7 @@ $fastAssetMap = [
     '/assets/pages.js' => [__DIR__ . '/src/views/pages/pages.js', 'application/javascript; charset=utf-8'],
     '/assets/admin.css' => [__DIR__ . '/assets/admin.css', 'text/css; charset=utf-8'],
     '/assets/theme-mastodon.css' => [__DIR__ . '/assets/theme-mastodon.css', 'text/css; charset=utf-8'],
+    '/assets/m5-features.css' => [__DIR__ . '/src/views/pages/m5-features.css', 'text/css; charset=utf-8'],
     '/assets/fonts.css' => [__DIR__ . '/assets/fonts.css', 'text/css; charset=utf-8'],
     '/assets/js/purify.min.js' => [__DIR__ . '/assets/js/purify.min.js', 'application/javascript; charset=utf-8'],
 ];

@@ -4,7 +4,7 @@
             <span class="material-icons-outlined" style="color: var(--primary);">tag</span> <?= __('hashtags_title', 'Hashtags Seguidos') ?>
         </h2>
         <div style="display: flex; gap: 8px; align-items: center;">
-            <input type="text" id="hashtag-follow-input" placeholder="Ej: php" style="border: 1px solid var(--border-color); border-radius: 10px; padding: 7px 14px; background: rgba(0,0,0,0.25); color: var(--text-color); font-size: 14px; width: 160px; outline: none;">
+            <input type="text" id="hashtag-follow-input" placeholder="Ej: php" style="border: 1px solid var(--border-color); border-radius: 10px; padding: 7px 14px; background: var(--input-bg); color: var(--text-color); font-size: 14px; width: 160px; outline: none;">
             <button type="button" onclick="followHashtagFromInput()" class="btn-publish" style="width: auto; padding: 7px 16px; font-size: 13px; font-weight: 600; margin: 0; border-radius: 10px;"><?= __('hashtags_follow', 'Seguir') ?></button>
         </div>
     </div>

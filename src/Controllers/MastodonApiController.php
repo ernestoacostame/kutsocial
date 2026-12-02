@@ -3581,6 +3581,7 @@ HTML;
         $queryParams[] = $mention1; // DMs: s.content LIKE ?
         $queryParams[] = $mention2; // DMs: s.content LIKE ?
         $queryParams[] = $userId; // followed_hashtags: fh.account_id = ?
+        $queryParams[] = $userId; // follows.show_reblogs = 0 (impulsos ocultos)
 
         return "(
             (s.content != '' OR s.reblog_of_id IS NOT NULL OR (s.media_attachments IS NOT NULL AND s.media_attachments != '' AND s.media_attachments != '[]'))
@@ -3641,6 +3642,11 @@ HTML;
                 WHERE fh.account_id = ? 
                   AND (s.content LIKE '%#' || fh.hashtag || '%' OR s.content LIKE '%/tags/' || fh.hashtag || '%')
             ))
+        )
+        -- Mastodon: ocultar impulsos de cuentas seguidas con reblogs=false (follows.show_reblogs = 0)
+        AND NOT (
+            s.reblog_of_id IS NOT NULL
+            AND s.account_id IN (SELECT target_account_id FROM follows WHERE account_id = ? AND show_reblogs = 0)
         ))";
     }
 
@@ -3677,6 +3683,16 @@ HTML;
         }
         if (!$showReplies) {
             $whereClauses[] = "s.in_reply_to_id IS NULL";
+        }
+        // Preferencias de Inicio (Mastodon 5.0): mostrar mis propias publicaciones / impulsos.
+        // Solo se filtra cuando el cliente lo pide explícitamente con '0'.
+        if (($_GET['show_own_posts'] ?? '1') === '0') {
+            $whereClauses[] = "NOT (s.account_id = ? AND s.reblog_of_id IS NULL)";
+            $queryParams[] = (int)$account['id'];
+        }
+        if (($_GET['show_own_reblogs'] ?? '1') === '0') {
+            $whereClauses[] = "NOT (s.account_id = ? AND s.reblog_of_id IS NOT NULL)";
+            $queryParams[] = (int)$account['id'];
         }
         $mutedConvIds = [];
         try {
@@ -5995,6 +6011,18 @@ HTML;
         Router::json($relationships);
     }
 
+    /**
+     * Interpreta un parámetro booleano de la API (true/false, "true"/"false", 1/0, "1"/"0").
+     */
+    private static function m5BoolParam($value): bool {
+        if (is_bool($value)) return $value;
+        if (is_string($value)) {
+            $v = strtolower(trim($value));
+            return !in_array($v, ['', '0', 'false', 'off', 'no'], true);
+        }
+        return (bool)$value;
+    }
+
     public static function followAccount(array $params): void {
         $account = self::getAuthenticatedAccount();
         if (!$account) {
@@ -6017,17 +6045,33 @@ HTML;
             return;
         }
 
-        $stmtCheck = $db->prepare("SELECT id FROM follows WHERE account_id = ? AND target_account_id = ? LIMIT 1");
+        $stmtCheck = $db->prepare("SELECT id, status FROM follows WHERE account_id = ? AND target_account_id = ? LIMIT 1");
         $stmtCheck->execute([$account['id'], $targetId]);
-        $existing = $stmtCheck->fetchColumn();
+        $existingRow = $stmtCheck->fetch();
+        $existing = $existingRow ? $existingRow['id'] : false;
 
         $isRemote = !empty($targetAccount['domain']);
         $status = ($targetAccount['locked'] ?? 0) ? 'pending' : 'accepted';
 
         $rawInput = file_get_contents('php://input');
         $body = json_decode($rawInput, true) ?: $_POST;
-        $paramOnlyRepliesToMe = isset($body['only_replies_to_me']) ? ($body['only_replies_to_me'] ? 1 : 0) : null;
-        $paramShowReblogs = isset($body['reblogs']) ? ($body['reblogs'] ? 1 : 0) : null;
+        $paramOnlyRepliesToMe = isset($body['only_replies_to_me']) ? (self::m5BoolParam($body['only_replies_to_me']) ? 1 : 0) : null;
+        $paramShowReblogs = isset($body['reblogs']) ? (self::m5BoolParam($body['reblogs']) ? 1 : 0) : null;
+
+        // Semántica Mastodon: si ya se sigue la cuenta (aceptado), volver a llamar a /follow solo
+        // actualiza las opciones (reblogs, notify, ...) sin re-enviar Follow ni notificar de nuevo.
+        if ($existingRow && ($existingRow['status'] ?? '') === 'accepted') {
+            $sets = [];
+            $vals = [];
+            if ($paramOnlyRepliesToMe !== null) { $sets[] = 'only_replies_to_me = ?'; $vals[] = $paramOnlyRepliesToMe; }
+            if ($paramShowReblogs !== null) { $sets[] = 'show_reblogs = ?'; $vals[] = $paramShowReblogs; }
+            if (!empty($sets)) {
+                $vals[] = $existing;
+                $db->prepare("UPDATE follows SET " . implode(', ', $sets) . " WHERE id = ?")->execute($vals);
+            }
+            Router::json(self::getRelationshipObj($db, (int)$account['id'], $targetId));
+            return;
+        }
 
         if (!$existing) {
             $stmt = $db->prepare("
@@ -8999,7 +9043,7 @@ HTML;
         }
 
         $db = Database::connect();
-        $stmt = $db->prepare("DELETE FROM followed_hashtags WHERE account_id = ? AND hashtag = ?");
+        $stmt = $db->prepare("DELETE FROM followed_hashtags WHERE account_id = ? AND LOWER(hashtag) = LOWER(?)");
         $stmt->execute([$account['id'], $tagName]);
 
         $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';

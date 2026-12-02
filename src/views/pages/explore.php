@@ -30,8 +30,8 @@
     margin: 0 16px 10px !important;
     padding: 9px 14px !important;
     border-radius: 8px !important;
-    border: 1px solid rgba(255,255,255,0.22) !important;
-    background: rgba(0,0,0,0.2) !important;
+    border: 1px solid var(--border-strong) !important;
+    background: var(--input-bg) !important;
 }
 #tab-explore .explore-search-form .material-icons-outlined {
     font-size: 20px !important;
@@ -56,7 +56,7 @@
     display: grid !important;
     grid-template-columns: repeat(4, 1fr) !important;
     gap: 0 !important;
-    border-bottom: 1px solid rgba(255,255,255,0.1) !important;
+    border-bottom: 1px solid var(--border-color) !important;
     padding: 0 8px !important;
 }
 #tab-explore .explore-tab-btn {
@@ -91,7 +91,7 @@
     bottom: 0;
     height: 3px;
     border-radius: 3px 3px 0 0;
-    background: #858afa;
+    background: var(--primary);
 }
 #tab-explore .explore-content {
     padding: 0 !important;
@@ -109,23 +109,23 @@
     justify-content: space-between !important;
     gap: 12px !important;
     padding: 14px 16px !important;
-    border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+    border-bottom: 1px solid var(--border-color) !important;
     text-decoration: none !important;
     color: var(--text-color, #fff) !important;
     background: transparent !important;
 }
 #tab-explore .explore-tag-row:hover {
-    background: rgba(255,255,255,0.04) !important;
+    background: var(--surface-hover) !important;
 }
 #tab-explore .explore-news-hero {
     display: block !important;
     text-decoration: none !important;
     color: var(--text-color, #fff) !important;
-    border: 1px solid rgba(255,255,255,0.1) !important;
+    border: 1px solid var(--border-color) !important;
     border-radius: 14px !important;
     overflow: hidden !important;
     margin-bottom: 12px !important;
-    background: rgba(255,255,255,0.02) !important;
+    background: var(--surface-subtle) !important;
 }
 #tab-explore .explore-news-hero img {
     width: 100% !important;
@@ -139,13 +139,13 @@
     justify-content: space-between !important;
     gap: 14px !important;
     padding: 14px 16px !important;
-    border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+    border-bottom: 1px solid var(--border-color) !important;
     text-decoration: none !important;
     color: var(--text-color, #fff) !important;
     background: transparent !important;
 }
 #tab-explore .explore-news-row:hover {
-    background: rgba(255,255,255,0.04) !important;
+    background: var(--surface-hover) !important;
 }
 #tab-explore .explore-news-thumb {
     width: 84px !important;
@@ -160,7 +160,7 @@
     font-weight: 600 !important;
     padding: 3px 8px !important;
     border-radius: 6px !important;
-    background: rgba(255,255,255,0.08) !important;
+    background: var(--surface-active) !important;
     color: var(--text-muted, #9ca3af) !important;
 }
 </style>
@@ -202,7 +202,7 @@
         var coords = pts.map(function (v, i) {
             return (i * step).toFixed(1) + ',' + (h - 3 - (v / max) * (h - 6)).toFixed(1);
         }).join(' ');
-        return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" style="flex-shrink:0;"><polyline fill="none" stroke="#858afa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="' + coords + '"/></svg>';
+        return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" style="flex-shrink:0;"><polyline fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="' + coords + '"/></svg>';
     }
 
     window.submitExploreSearch = function () {
@@ -246,7 +246,7 @@
                     } else {
                         var div = document.createElement('div');
                         div.className = 'toot-card';
-                        div.style.cssText = 'padding:16px 20px; border-bottom:1px solid rgba(255,255,255,0.08);';
+                        div.style.cssText = 'padding:16px 20px; border-bottom:1px solid var(--border-color);';
                         div.innerHTML = '<div style="font-weight:700; margin-bottom:6px;">' + esc(st.account?.display_name || st.account?.username) + ' <span style="font-weight:400; color:var(--text-muted); font-size:12.5px;">@' + esc(st.account?.acct || st.account?.username || '') + '</span></div><div class="toot-content">' + (st.content || '') + '</div>';
                         container.appendChild(div);
                     }
@@ -275,7 +275,7 @@
                 container.innerHTML = '<div style="padding:12px 16px; display:flex; flex-direction:column; gap:10px;">' + users.map(function (u) {
                     var doc = new DOMParser().parseFromString(u.note || '', 'text/html');
                     var bio = esc((doc.body.textContent || '').trim().slice(0, 120));
-                    return '<a href="' + base + '/@' + encodeURIComponent(u.acct) + '" style="display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--border-color); border-radius:12px; text-decoration:none; color:inherit; background:rgba(255,255,255,0.02);">' +
+                    return '<a href="' + base + '/@' + encodeURIComponent(u.acct) + '" style="display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--border-color); border-radius:12px; text-decoration:none; color:inherit; background:var(--surface-subtle);">' +
                         '<img src="' + pUrl(u.avatar) + '" alt="" style="width:44px; height:44px; border-radius:50%; object-fit:cover;">' +
                         '<div style="min-width:0; flex:1;"><div style="font-weight:700; font-size:14.5px;">' + esc(u.display_name || u.username) + '</div>' +
                         '<div style="font-size:12.5px; color:var(--text-muted);">@' + esc(u.acct) + '</div>' +

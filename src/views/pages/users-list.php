@@ -3,7 +3,7 @@
         <h2 id="users-list-title" style="font-size: 18px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
             <span class="material-icons-outlined" style="color: var(--primary);">people</span> <?= __('users_title', 'Usuarios') ?>
         </h2>
-        <button type="button" onclick="goBackFromUsersList()" style="width: auto !important; padding: 6px 14px !important; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; margin: 0 !important; box-shadow: none !important; background: rgba(255,255,255,0.06); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-color); cursor: pointer;">
+        <button type="button" onclick="goBackFromUsersList()" style="width: auto !important; padding: 6px 14px !important; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; margin: 0 !important; box-shadow: none !important; background: var(--surface-hover); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-color); cursor: pointer;">
             <?= __('back_to_profile', '← Volver al Perfil') ?>
         </button>
     </div>

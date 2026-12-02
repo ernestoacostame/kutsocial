@@ -45,7 +45,7 @@
     <input type="file" id="composer-file-input" style="display: none;" accept="image/*,video/*,audio/*" multiple onchange="handleComposerFileUpload()">
 
     <!-- Creador de Encuestas -->
-    <div id="composer-poll-container" style="display: none; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); padding: 15px; border-radius: 10px; margin: 0 12px 12px 12px;">
+    <div id="composer-poll-container" style="display: none; background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 15px; border-radius: 10px; margin: 0 12px 12px 12px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
             <span style="font-size: 13.5px; font-weight: 600; color: var(--text-muted);"><?= __('composer_poll') ?></span>
             <span onclick="closeComposerPoll()" style="color:var(--text-muted); cursor:pointer; font-size:14px; user-select:none; padding: 2px 6px;">✕</span>
@@ -55,8 +55,8 @@
             <input type="text" class="poll-option-field" placeholder="<?= __('composer_poll_option') ?> 2" maxlength="25" style="padding:8px;">
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
-            <span onclick="addPollOptionField()" style="font-size: 12.5px; color: #818cf8; cursor:pointer; font-weight:600; user-select:none; padding: 4px 0;">➕ <?= __('composer_poll_add') ?></span>
-            <select id="poll-expires-in" style="width: 120px; height: 32px; padding: 4px 8px; font-size: 12.5px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); border-radius: 6px; color: white; cursor: pointer; outline: none;">
+            <span onclick="addPollOptionField()" style="font-size: 12.5px; color: var(--primary-text); cursor:pointer; font-weight:600; user-select:none; padding: 4px 0;">➕ <?= __('composer_poll_add') ?></span>
+            <select id="poll-expires-in" style="width: 120px; height: 32px; padding: 4px 8px; font-size: 12.5px; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-color); cursor: pointer; outline: none;">
                 <option value="3600">1 <?= \KutSocial\I18n::getLang() === 'en' ? 'hour' : 'hora' ?></option>
                 <option value="86400" selected>1 <?= \KutSocial\I18n::getLang() === 'en' ? 'day' : 'día' ?></option>
                 <option value="604800">1 <?= \KutSocial\I18n::getLang() === 'en' ? 'week' : 'semana' ?></option>
@@ -65,7 +65,7 @@
     </div>
 
     <!-- Selector Flotante de Emojis -->
-    <div id="emoji-picker-container" style="display: none; position: absolute; background: #161c26; border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; width: 230px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 1000;">
+    <div id="emoji-picker-container" style="display: none; position: absolute; background: var(--menu-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; width: 230px; box-shadow: 0 10px 25px var(--shadow-color); z-index: 1000;">
         <div id="emoji-picker-grid" style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 120px; overflow-y: auto;">
             <!-- Emojis inyectados por JS -->
         </div>
@@ -93,15 +93,36 @@
             <button id="gif-picker-btn" class="composer-tool-btn" onclick="openGifModal()" title="GIF">
                 <span class="material-icons-outlined" style="font-size: 26px;">gif_box</span>
             </button>
-            <!-- Selector de Visibilidad (Público) -->
-            <div class="composer-select-wrapper" title="<?= __('composer_visibility_public') ?>">
-                <select id="composer-visibility">
-                    <option value="public">🌐 <?= __('composer_visibility_public') ?></option>
-                    <option value="unlisted">🌙 <?= __('composer_visibility_unlisted') ?></option>
-                    <option value="private">🔒 <?= __('composer_visibility_private') ?></option>
-                    <option value="direct">✉️ <?= __('composer_visibility_direct') ?></option>
+            <!-- Selector de Visibilidad (píldora desplegable estilo Mastodon 5.0) -->
+            <div class="m5-vis-wrap" id="composer-visibility-wrap">
+                <select id="composer-visibility" class="m5-vis-native" tabindex="-1" aria-hidden="true">
+                    <option value="public"><?= __('m5_vis_public', 'Público') ?></option>
+                    <option value="unlisted"><?= __('m5_vis_unlisted', 'Público discreto') ?></option>
+                    <option value="private"><?= __('m5_vis_private', 'Solo seguidores') ?></option>
+                    <option value="direct"><?= __('m5_vis_direct', 'Solo mencionados') ?></option>
                 </select>
-                <span class="material-icons-outlined" id="composer-visibility-icon">public</span>
+                <button type="button" class="m5-vis-pill" id="composer-visibility-pill" onclick="toggleM5VisibilityMenu(event)" aria-haspopup="listbox" aria-expanded="false" aria-controls="composer-visibility-menu" title="<?= __('m5_vis_choose', 'Cambiar visibilidad') ?>">
+                    <span class="material-icons-outlined" id="composer-visibility-icon" aria-hidden="true">public</span>
+                    <span class="m5-vis-label" id="composer-visibility-label"><?= __('m5_vis_public', 'Público') ?></span>
+                    <span class="material-icons-outlined m5-vis-caret" aria-hidden="true">expand_more</span>
+                </button>
+                <div class="m5-vis-menu" id="composer-visibility-menu" role="listbox" aria-label="<?= __('m5_vis_choose', 'Cambiar visibilidad') ?>" hidden>
+                    <?php foreach ([
+                        ['public', 'public', 'm5_vis_public', 'Público', 'm5_vis_public_desc', 'Cualquier persona, dentro y fuera de Mastodon'],
+                        ['unlisted', 'lock_open', 'm5_vis_unlisted', 'Público discreto', 'm5_vis_unlisted_desc', 'Visible para todos, pero fuera de tendencias, hashtags y líneas públicas'],
+                        ['private', 'lock', 'm5_vis_private', 'Solo seguidores', 'm5_vis_private_desc', 'Solo las personas que te siguen'],
+                        ['direct', 'mail', 'm5_vis_direct', 'Solo mencionados', 'm5_vis_direct_desc', 'Solo las cuentas mencionadas en la publicación'],
+                    ] as $m5Vis): ?>
+                    <button type="button" class="m5-vis-option" role="option" data-value="<?= $m5Vis[0] ?>" aria-selected="<?= $m5Vis[0] === 'public' ? 'true' : 'false' ?>" onclick="m5SelectVisibility('<?= $m5Vis[0] ?>')">
+                        <span class="material-icons-outlined m5-vis-option-icon" aria-hidden="true"><?= $m5Vis[1] ?></span>
+                        <span class="m5-vis-option-text">
+                            <span class="m5-vis-option-title"><?= __($m5Vis[2], $m5Vis[3]) ?></span>
+                            <span class="m5-vis-option-desc"><?= __($m5Vis[4], $m5Vis[5]) ?></span>
+                        </span>
+                        <span class="material-icons-outlined m5-vis-option-check" aria-hidden="true">check</span>
+                    </button>
+                    <?php endforeach; ?>
+                </div>
             </div>
             <!-- Selector de Idioma -->
             <div class="composer-select-wrapper" title="<?= __('language') ?>">
