@@ -8605,6 +8605,9 @@ function toggleM5VisibilityMenu(event) {
     if (left < 12) left = 12;
     let top = rect.top - mRect.height - 6;
     if (top < 10) top = Math.min(rect.bottom + 6, window.innerHeight - mRect.height - 10);
+    menu.style.position = 'fixed';
+    menu.style.right = 'auto';
+    menu.style.bottom = 'auto';
     menu.style.left = `${left}px`;
     menu.style.top = `${Math.max(10, top)}px`;
     const current = menu.querySelector('.m5-vis-option.selected') || menu.querySelector('.m5-vis-option');

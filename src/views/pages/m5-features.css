@@ -248,16 +248,20 @@ button.m5-vis-pill:hover {
 }
 
 .m5-vis-menu {
-    position: absolute;
-    bottom: calc(100% + 6px);
-    right: 0;
-    width: 270px;
-    max-width: 85vw;
+    position: fixed;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: 280px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
     background: var(--menu-bg, var(--surface-elevated)) !important;
     border: 1px solid var(--border-strong, var(--border-color)) !important;
     border-radius: 12px;
     padding: 6px;
-    box-shadow: 0 14px 36px var(--shadow-color, rgba(0, 0, 0, 0.5));
+    box-shadow: 0 14px 36px var(--shadow-color, rgba(0, 0, 0, 0.55));
     z-index: 2600;
     display: flex;
     flex-direction: column;
@@ -414,10 +418,5 @@ button.m5-vis-option.selected .m5-vis-option-check {
 
     #m5-composer-pill:hover {
         transform: none;
-    }
-
-    .m5-vis-menu {
-        left: 0;
-        right: auto;
     }
 }
