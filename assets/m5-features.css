@@ -27,10 +27,10 @@
 
 .composer-card.m5-floating:not(.zen-mode) {
     position: fixed !important;
-    left: 50% !important;
+    left: 50%;
     bottom: 22px !important;
     top: auto !important;
-    transform: translateX(-50%) !important;
+    transform: translateX(-50%);
     width: min(600px, calc(100vw - 32px)) !important;
     max-height: calc(100dvh - 44px) !important;
     overflow: visible !important;

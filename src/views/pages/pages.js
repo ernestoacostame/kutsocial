@@ -8327,18 +8327,25 @@ function m5EnsureInlineFloatingHeader(card) {
 function m5CenterOverTimeline(el) {
     if (!el) return;
     if (window.innerWidth <= 768) {
-        el.style.left = '';
+        el.style.removeProperty('left');
         return;
     }
     const main = document.querySelector('.main-content');
     if (main) {
         const r = main.getBoundingClientRect();
         if (r.width > 0) {
-            el.style.left = Math.round(r.left + r.width / 2) + 'px';
+            const targetCenter = r.left + r.width / 2;
+            el.style.left = Math.round(targetCenter) + 'px';
+            // Compensate automatically if any ancestor creates a fixed containing block
+            const er = el.getBoundingClientRect();
+            const diff = targetCenter - (er.left + er.width / 2);
+            if (Math.abs(diff) > 1) {
+                el.style.left = Math.round(targetCenter + diff) + 'px';
+            }
             return;
         }
     }
-    el.style.left = '';
+    el.style.removeProperty('left');
 }
 
 function m5SyncFloatingPositions() {
