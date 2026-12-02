@@ -105,8 +105,7 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
 
     <!-- Layout Principal -->
     <div id="app-container" class="app-layout <?= empty($showRightSidebar) ? 'no-right-sidebar' : '' ?>">
-        <?php if ($uiTheme === 'mastodon'): ?>
-        <!-- Barra superior móvil (Mastodon 5.0) -->
+        <!-- Barra superior móvil -->
         <header class="m5-mobile-header">
             <button type="button" class="m5-mobile-icon-btn" onclick="toggleM5MobileDrawer(true)" aria-label="Menú">
                 <span class="material-icons-outlined">menu</span>
@@ -117,7 +116,6 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
             </button>
         </header>
         <div class="m5-mobile-backdrop" onclick="toggleM5MobileDrawer(false)"></div>
-        <?php endif; ?>
         
         <!-- Sidebar Izquierdo -->
         <aside class="sidebar">
@@ -229,9 +227,14 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
                     <span class="m5-new-post-label"><?= __('publish', 'Publicar') ?></span>
                 </button>
                 <?php else: ?>
-                <div class="nav-logo" style="display: flex; align-items: center; gap: 10px;">
-                    <img src="/kutsocial_logo.svg" alt="Logo" style="width: 28px; height: 28px;">
-                    <span>KutSocial</span>
+                <div class="nav-logo" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <img src="/kutsocial_logo.svg" alt="Logo" style="width: 28px; height: 28px;">
+                        <span>KutSocial</span>
+                    </div>
+                    <button type="button" class="m5-mobile-drawer-close" onclick="toggleM5MobileDrawer(false)" aria-label="Cerrar menú">
+                        <span class="material-icons-outlined">close</span>
+                    </button>
                 </div>
                 <?php endif; ?>
 
@@ -830,13 +833,12 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
     <?php endif; ?>
 
     <script src="/assets/pages.js?v=<?= htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.0') ?>"></script>
-    <?php if ($uiTheme === 'mastodon'): ?>
     <!-- Botón flotante para publicar en móvil -->
-    <button type="button" class="m5-mobile-fab auth-only" onclick="openComposerModal()" aria-label="<?= __('nav_new_post', 'Publicar') ?>">
+    <button type="button" class="m5-mobile-fab auth-only" onclick="openM5NewPost()" aria-label="<?= __('nav_new_post', 'Publicar') ?>">
         <span class="material-icons-outlined">edit</span>
     </button>
 
-    <!-- Barra inferior fija móvil (Mastodon 5.0) -->
+    <!-- Barra inferior fija móvil -->
     <nav class="m5-mobile-bottom-nav" aria-label="Navegación móvil">
         <?php if (in_array('home', $enabledNavItems, true)): ?>
         <a href="<?= $basePath ?>/home" class="m5-bottom-btn auth-only <?= ($section === 'feed' && $currentTimeline === 'home') ? 'active' : '' ?>" aria-label="<?= __('nav_home') ?>">
@@ -871,7 +873,7 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
         </button>
     </nav>
 
-    <!-- Modal Buscador Mastodon 5.0 -->
+    <!-- Modal Buscador -->
     <div id="m5-search-modal" class="modal-overlay" style="display: none; z-index: 2600;" onclick="if(event.target === this) toggleM5SearchPopover(false)">
         <div class="modal-card" style="max-width: 520px; width: 92%; padding: 18px;">
             <div style="display: flex; align-items: center; gap: 10px;">
@@ -968,6 +970,5 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
         }
     })();
     </script>
-    <?php endif; ?>
 </body>
 </html>

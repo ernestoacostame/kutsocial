@@ -1032,25 +1032,173 @@ button:hover {
 }
 
 /* Estilo Responsive */
+.m5-mobile-header,
+.m5-mobile-bottom-nav,
+.m5-mobile-backdrop,
+.m5-mobile-fab,
+.m5-mobile-drawer-close {
+    display: none;
+}
+
 @media(max-width: 900px) {
     .right-sidebar {
         display: none;
     }
 }
 
-@media(max-width: 680px) {
+@media(max-width: 768px) {
     body {
         flex-direction: column;
     }
     .app-layout {
         flex-direction: column;
-        padding: 10px;
+        padding: 62px 10px 76px 10px;
+        gap: 0;
+    }
+    .main-content,
+    .app-layout.no-right-sidebar .main-content {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
     }
     .sidebar {
-        width: 100%;
-        height: auto;
-        position: static;
-        margin-bottom: 15px;
+        display: none;
+    }
+    html.m5-mobile-drawer-open .m5-mobile-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.58);
+        backdrop-filter: blur(2px);
+        z-index: 2050;
+    }
+    html.m5-mobile-drawer-open .sidebar {
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 280px;
+        max-width: 84vw;
+        height: 100dvh;
+        margin: 0;
+        padding: 16px 16px 24px 16px;
+        background: var(--bg-color);
+        border-right: 1px solid var(--border-color);
+        z-index: 2100;
+        overflow-y: auto;
+    }
+    .m5-mobile-drawer-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        min-width: 34px;
+        height: 34px;
+        padding: 0;
+        margin: 0;
+        border: none;
+        border-radius: 9999px;
+        background: transparent;
+        box-shadow: none;
+        color: var(--text-muted);
+        cursor: pointer;
+    }
+    .m5-mobile-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 52px;
+        padding: 0 10px;
+        background: rgba(11, 13, 18, 0.94);
+        backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--border-color);
+        z-index: 1200;
+    }
+    .m5-mobile-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--text-color);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 65%;
+    }
+    .m5-mobile-icon-btn {
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        padding: 0;
+        margin: 0;
+        border: none;
+        border-radius: 9999px;
+        background: transparent;
+        box-shadow: none;
+        color: var(--text-color);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+    .m5-mobile-bottom-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 58px;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        background: rgba(11, 13, 18, 0.96);
+        backdrop-filter: blur(14px);
+        border-top: 1px solid var(--border-color);
+        z-index: 1200;
+    }
+    .m5-bottom-btn {
+        flex: 1;
+        height: 44px;
+        margin: 0 4px;
+        padding: 0;
+        border: none;
+        border-radius: 12px;
+        background: transparent;
+        box-shadow: none;
+        color: var(--text-muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        cursor: pointer;
+    }
+    .m5-bottom-btn.active {
+        background: rgba(99, 102, 241, 0.18);
+        color: var(--primary);
+    }
+    button.m5-mobile-fab {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: fixed;
+        right: 16px;
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+        width: 52px;
+        min-width: 52px;
+        height: 52px;
+        padding: 0;
+        margin: 0;
+        border: none;
+        border-radius: 9999px;
+        background: var(--primary);
+        color: #ffffff;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        z-index: 1210;
+        cursor: pointer;
     }
     .user-profile-summary {
         margin-top: 15px;
