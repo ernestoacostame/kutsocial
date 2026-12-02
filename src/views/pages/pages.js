@@ -8324,10 +8324,24 @@ function m5EnsureInlineFloatingHeader(card) {
     card.insertBefore(header, card.firstChild);
 }
 
+function m5SetFloatingBackdrop(show) {
+    let bd = document.getElementById('m5-floating-backdrop');
+    if (!bd && show) {
+        bd = document.createElement('div');
+        bd.id = 'm5-floating-backdrop';
+        bd.addEventListener('click', () => {
+            m5MinimizeComposer();
+        });
+        document.body.appendChild(bd);
+    }
+    if (bd) bd.classList.toggle('show', Boolean(show));
+}
+
 function m5DockInlineComposer() {
     const card = document.querySelector('#tab-feed > .composer-card');
     if (card) card.classList.remove('m5-floating', 'm5-minimized');
     m5ComposerMinimized = false;
+    m5SetFloatingBackdrop(false);
     m5HideDraftPill();
 }
 
@@ -8351,6 +8365,7 @@ function m5OpenFloatingComposer(opts) {
         m5EnsureInlineFloatingHeader(t.el);
         t.el.classList.add('m5-floating');
         t.el.classList.remove('m5-minimized');
+        m5SetFloatingBackdrop(true);
         m5ComposerMinimized = false;
     }
     m5HideDraftPill();
@@ -8374,6 +8389,7 @@ function m5MinimizeComposer() {
     } else {
         m5EnsureInlineFloatingHeader(t.el);
         t.el.classList.add('m5-floating', 'm5-minimized');
+        m5SetFloatingBackdrop(false);
     }
     if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
     m5ShowDraftPill();
@@ -8388,6 +8404,7 @@ function m5RestoreMinimizedComposer() {
         } else {
             t.el.classList.add('m5-floating');
             t.el.classList.remove('m5-minimized');
+            m5SetFloatingBackdrop(true);
         }
     }
     m5HideDraftPill();
@@ -8451,6 +8468,7 @@ function m5AfterComposerReset() {
     const card = document.querySelector('#tab-feed > .composer-card');
     if (card) card.classList.remove('m5-floating', 'm5-minimized');
     m5ComposerMinimized = false;
+    m5SetFloatingBackdrop(false);
     m5HideDraftPill();
     m5ApplyCwDefault();
 }

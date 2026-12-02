@@ -6,26 +6,42 @@
    Uses theme CSS variables so both light and dark modes work seamlessly.
    ========================================================================== */
 
-/* 1. Inline composer floating header (hidden until floating) */
+/* 1. Inline composer floating header & backdrop (hidden until floating) */
 .m5-floating-header {
     display: none;
 }
 
+#m5-floating-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: var(--overlay-bg, rgba(0, 0, 0, 0.42));
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    z-index: 2390;
+}
+
+#m5-floating-backdrop.show {
+    display: block;
+}
+
 .composer-card.m5-floating:not(.zen-mode) {
     position: fixed !important;
-    left: 50%;
-    bottom: 18px;
+    left: 50% !important;
+    bottom: 22px !important;
     top: auto !important;
-    transform: translateX(-50%);
-    width: min(620px, calc(100vw - 32px));
-    max-height: calc(100dvh - 36px);
-    overflow-y: auto;
+    transform: translateX(-50%) !important;
+    width: min(600px, calc(100vw - 32px)) !important;
+    max-height: calc(100dvh - 44px) !important;
+    overflow: visible !important;
     margin: 0 !important;
-    padding: 0 0 14px 0 !important;
-    background: var(--surface-elevated, var(--card-bg)) !important;
+    padding: 0 0 16px 0 !important;
+    background: var(--surface-elevated, var(--surface-bg, #1b1b24)) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     border: 1px solid var(--border-strong, var(--border-color)) !important;
     border-radius: 16px !important;
-    box-shadow: 0 18px 48px var(--shadow-color, rgba(0, 0, 0, 0.55)) !important;
+    box-shadow: 0 24px 64px var(--shadow-color, rgba(0, 0, 0, 0.65)) !important;
     z-index: 2400 !important;
 }
 
@@ -33,9 +49,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 16px;
+    padding: 13px 18px;
     border-bottom: 1px solid var(--border-color);
-    margin-bottom: 12px;
+    margin-bottom: 4px;
 }
 
 .m5-floating-title {
@@ -83,15 +99,27 @@
 }
 
 .composer-card.m5-floating:not(.zen-mode) .composer-header,
-.composer-card.m5-floating:not(.zen-mode) .composer-toolbar,
 .composer-card.m5-floating:not(.zen-mode) .composer-context-bar,
 .composer-card.m5-floating:not(.zen-mode) .cw-input-container {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: 18px;
+    padding-right: 18px;
+}
+
+.composer-card.m5-floating:not(.zen-mode) .composer-header {
+    padding-top: 12px;
+    padding-bottom: 10px;
+}
+
+.composer-card.m5-floating:not(.zen-mode) .composer-toolbar {
+    padding: 12px 18px 0 18px;
+    margin-top: 4px;
+    border-top: 1px solid var(--border-color);
 }
 
 .composer-card.m5-floating:not(.zen-mode) .composer-textarea {
-    min-height: 110px;
+    min-height: 120px;
+    max-height: 42dvh;
+    overflow-y: auto;
 }
 
 .composer-card.m5-floating.m5-minimized {
