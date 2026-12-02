@@ -1,5 +1,5 @@
 {
-  "version": "2.1.79",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.79/kutsocial-v2.1.79.zip",
-  "changelog": "Corrección de centrado exacto del editor flotante (quitar !important en left)"
+  "version": "2.1.80",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.80/kutsocial-v2.1.80.zip",
+  "changelog": "Ajuste de bloques <pre>/<code> y citas para evitar desbordamiento horizontal en toots"
 }
