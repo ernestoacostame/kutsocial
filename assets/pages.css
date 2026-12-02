@@ -802,6 +802,9 @@ button:hover {
     gap: 16px;
     width: 100%;
 }
+.toot-card-body > * {
+    min-width: 0;
+}
 
 .toot-avatar-link {
     display: inline-block;
@@ -911,6 +914,33 @@ button:hover {
 }
 .toot-content p:last-child {
     margin-bottom: 0;
+}
+.toot-content pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-x: auto;
+    max-width: 100%;
+    background: var(--surface-hover, rgba(255, 255, 255, 0.05));
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 0.75em 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+}
+.toot-content code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+.toot-content pre code {
+    white-space: pre-wrap;
+}
+.toot-content blockquote {
+    border-left: 3px solid var(--primary);
+    padding-left: 12px;
+    margin: 0.75em 0;
+    color: var(--text-muted);
 }
 
 /* Toot citado (Quote Toot Embed) */
