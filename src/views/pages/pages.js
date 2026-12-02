@@ -315,70 +315,74 @@ window.addEventListener('scroll', () => {
 // Evento de Login
 const loginForm = document.getElementById('login-form');
 if (loginForm) {
+    let loginSubmitting = false;
     loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-    const u = document.getElementById('username').value;
-    const p = document.getElementById('password').value;
-    const errDiv = document.getElementById('login-error');
+        if (loginSubmitting) return;
+        loginSubmitting = true;
 
-    errDiv.style.display = 'none';
+        const u = document.getElementById('username').value;
+        const p = document.getElementById('password').value;
+        const errDiv = document.getElementById('login-error');
+        const submitBtn = loginForm.querySelector('button[type="submit"], button');
+        if (submitBtn) submitBtn.disabled = true;
 
-    // Verificamos si existe el campo OTP
-    const otpInput = document.getElementById('login-otp');
-    let otpVal = '';
-    if (otpInput) {
-        otpVal = otpInput.value;
-    }
+        errDiv.style.display = 'none';
 
-    try {
-        let body = `grant_type=password&username=${encodeURIComponent(u)}&password=${encodeURIComponent(p)}`;
-        if (otpVal) {
-            body += `&otp=${encodeURIComponent(otpVal)}`;
-        }
+        const otpInput = document.getElementById('login-otp');
+        const otpVal = otpInput ? otpInput.value : '';
 
-        const response = await fetch('/oauth/token', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: body
-        });
-        
-        const data = await response.json();
-        if (data.access_token) {
-            const checkRes = await fetch('/api/v1/accounts/verify_credentials', {
-                headers: { 'Authorization': `Bearer ${data.access_token}` }
+        try {
+            let body = `grant_type=password&username=${encodeURIComponent(u)}&password=${encodeURIComponent(p)}`;
+            if (otpVal) {
+                body += `&otp=${encodeURIComponent(otpVal)}`;
+            }
+
+            const response = await fetch('/oauth/token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body
             });
-            if (!checkRes.ok) {
-                errDiv.innerText = `No se pudo validar el token de sesión (HTTP ${checkRes.status}). Revisa si el proxy/servidor está bloqueando la cabecera Authorization.`;
+
+            const data = await response.json();
+            if (data.access_token) {
+                const checkRes = await fetch('/api/v1/accounts/verify_credentials', {
+                    headers: { 'Authorization': `Bearer ${data.access_token}` }
+                });
+                if (!checkRes.ok) {
+                    errDiv.innerText = `No se pudo validar el token de sesión (HTTP ${checkRes.status}). Revisa si el proxy/servidor está bloqueando la cabecera Authorization.`;
+                    errDiv.style.display = 'block';
+                    return;
+                }
+                token = data.access_token;
+                localStorage.setItem('kutsocial_token', token);
+                window.location.reload();
+            } else if (data.error === 'two_factor_required') {
+                if (!document.getElementById('login-otp')) {
+                    const otpGroup = document.createElement('div');
+                    otpGroup.className = 'form-group';
+                    otpGroup.id = 'login-otp-group';
+                    otpGroup.innerHTML = `
+                        <label for="login-otp">Código de Dos Factores (2FA)</label>
+                        <input type="text" id="login-otp" inputmode="numeric" autocomplete="one-time-code" required placeholder="123456" pattern="\\d{6}" maxlength="6" style="text-align:center; font-size:18px; letter-spacing:5px;">
+                    `;
+                    loginForm.insertBefore(otpGroup, submitBtn);
+                }
+                const liveOtp = document.getElementById('login-otp');
+                if (liveOtp) liveOtp.focus();
+                errDiv.innerText = 'Por favor, introduce el código 2FA de tu app de autenticación.';
                 errDiv.style.display = 'block';
-                return;
+            } else {
+                errDiv.innerText = data.error_description || data.error || 'Fallo de acceso';
+                errDiv.style.display = 'block';
             }
-            token = data.access_token;
-            localStorage.setItem('kutsocial_token', token);
-            window.location.reload();
-        } else if (data.error === 'two_factor_required') {
-            // Mostrar campo OTP si no existe ya
-            if (!otpInput) {
-                const form = document.getElementById('login-form');
-                const otpGroup = document.createElement('div');
-                otpGroup.className = 'form-group';
-                otpGroup.innerHTML = `
-                    <label for="login-otp">Código de Dos Factores (2FA)</label>
-                    <input type="text" id="login-otp" required placeholder="123456" pattern="\\d{6}" maxlength="6" style="text-align:center; font-size:18px; letter-spacing:5px;">
-                `;
-                // Insertar antes del botón
-                const button = form.querySelector('button');
-                form.insertBefore(otpGroup, button);
-            }
-            errDiv.innerText = 'Por favor, introduce el código 2FA de tu app de autenticación.';
+        } catch (err) {
+            errDiv.innerText = 'Error de red al conectar al servidor.';
             errDiv.style.display = 'block';
-        } else {
-            errDiv.innerText = data.error_description || data.error || 'Fallo de acceso';
-            errDiv.style.display = 'block';
+        } finally {
+            loginSubmitting = false;
+            if (submitBtn) submitBtn.disabled = false;
         }
-    } catch (err) {
-        errDiv.innerText = 'Error de red al conectar al servidor.';
-        errDiv.style.display = 'block';
-    }
     });
 }
 
@@ -537,15 +541,16 @@ async function updateNotificationBadge() {
         } catch (e) {}
 
         const total = frCount + notifCount;
-        const badge = document.getElementById('nav-notifications-count');
-        if (badge) {
+        ['nav-notifications-count', 'm5-mobile-notif-badge'].forEach(id => {
+            const badge = document.getElementById(id);
+            if (!badge) return;
             if (total > 0) {
                 badge.innerText = total;
                 badge.style.display = 'inline-block';
             } else {
                 badge.style.display = 'none';
             }
-        }
+        });
     } catch (e) {
         console.error("Error updating notification badge", e);
     }

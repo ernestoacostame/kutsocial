@@ -105,6 +105,19 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
 
     <!-- Layout Principal -->
     <div id="app-container" class="app-layout <?= empty($showRightSidebar) ? 'no-right-sidebar' : '' ?>">
+        <?php if ($uiTheme === 'mastodon'): ?>
+        <!-- Barra superior móvil (Mastodon 5.0) -->
+        <header class="m5-mobile-header">
+            <button type="button" class="m5-mobile-icon-btn" onclick="toggleM5MobileDrawer(true)" aria-label="Menú">
+                <span class="material-icons-outlined">menu</span>
+            </button>
+            <span class="m5-mobile-title"><?= htmlspecialchars(preg_replace('/\s*-\s*KutSocial$/', '', $pageTitle ?? 'KutSocial')) ?></span>
+            <button type="button" class="m5-mobile-icon-btn" onclick="toggleM5SearchPopover()" aria-label="<?= __('search_placeholder') ?>">
+                <span class="material-icons-outlined">search</span>
+            </button>
+        </header>
+        <div class="m5-mobile-backdrop" onclick="toggleM5MobileDrawer(false)"></div>
+        <?php endif; ?>
         
         <!-- Sidebar Izquierdo -->
         <aside class="sidebar">
@@ -818,6 +831,46 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
 
     <script src="/assets/pages.js?v=<?= htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.0') ?>"></script>
     <?php if ($uiTheme === 'mastodon'): ?>
+    <!-- Botón flotante para publicar en móvil -->
+    <button type="button" class="m5-mobile-fab auth-only" onclick="openComposerModal()" aria-label="<?= __('nav_new_post', 'Publicar') ?>">
+        <span class="material-icons-outlined">edit</span>
+    </button>
+
+    <!-- Barra inferior fija móvil (Mastodon 5.0) -->
+    <nav class="m5-mobile-bottom-nav" aria-label="Navegación móvil">
+        <?php if (in_array('home', $enabledNavItems, true)): ?>
+        <a href="<?= $basePath ?>/home" class="m5-bottom-btn auth-only <?= ($section === 'feed' && $currentTimeline === 'home') ? 'active' : '' ?>" aria-label="<?= __('nav_home') ?>">
+            <span class="material-icons-outlined">home</span>
+        </a>
+        <?php endif; ?>
+        <a href="<?= $basePath ?>/public" class="m5-bottom-btn guest-only <?= ($section === 'feed' && $currentTimeline === 'public') ? 'active' : '' ?>" aria-label="<?= __('nav_public') ?>">
+            <span class="material-icons-outlined">public</span>
+        </a>
+        <button type="button" class="m5-bottom-btn" onclick="toggleM5SearchPopover()" aria-label="<?= __('search_placeholder') ?>">
+            <span class="material-icons-outlined">search</span>
+        </button>
+        <?php if (in_array('direct', $enabledNavItems, true)): ?>
+        <a href="<?= $basePath ?>/direct" class="m5-bottom-btn auth-only <?= ($section === 'feed' && $currentTimeline === 'direct') ? 'active' : '' ?>" aria-label="<?= __('nav_direct') ?>">
+            <span class="material-icons-outlined">mail_outline</span>
+        </a>
+        <?php endif; ?>
+        <a href="<?= $basePath ?>/explore" class="m5-bottom-btn guest-only <?= ($section === 'explore') ? 'active' : '' ?>" aria-label="<?= __('nav_explore') ?>">
+            <span class="material-icons-outlined">explore</span>
+        </a>
+        <?php if (in_array('notifications', $enabledNavItems, true)): ?>
+        <a href="<?= $basePath ?>/notifications" class="m5-bottom-btn auth-only <?= ($section === 'notifications') ? 'active' : '' ?>" aria-label="<?= __('nav_notifications') ?>" style="position: relative;">
+            <span class="material-icons-outlined">notifications</span>
+            <span id="m5-mobile-notif-badge" class="notification-badge" style="display: none; position: absolute; top: 6px; right: 10px;">0</span>
+        </a>
+        <?php endif; ?>
+        <button type="button" class="m5-bottom-btn auth-only" onclick="toggleM5MobileDrawer(true)" aria-label="<?= __('nav_profile') ?>">
+            <span class="material-icons-outlined">person</span>
+        </button>
+        <button type="button" class="m5-bottom-btn guest-only" onclick="showLoginModal()" aria-label="<?= __('login') ?>">
+            <span class="material-icons-outlined">login</span>
+        </button>
+    </nav>
+
     <!-- Modal Buscador Mastodon 5.0 -->
     <div id="m5-search-modal" class="modal-overlay" style="display: none; z-index: 2600;" onclick="if(event.target === this) toggleM5SearchPopover(false)">
         <div class="modal-card" style="max-width: 520px; width: 92%; padding: 18px;">
@@ -829,7 +882,17 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
         </div>
     </div>
     <script>
+    function toggleM5MobileDrawer(force) {
+        var open = (typeof force === 'boolean')
+            ? force
+            : !document.documentElement.classList.contains('m5-mobile-drawer-open');
+        document.documentElement.classList.toggle('m5-mobile-drawer-open', open);
+    }
     function toggleM5Sidebar() {
+        if (window.innerWidth <= 768) {
+            toggleM5MobileDrawer(false);
+            return;
+        }
         var collapsed = document.documentElement.classList.toggle('m5-sidebar-collapsed');
         try { localStorage.setItem('kutsocial_m5_sidebar_collapsed', collapsed ? '1' : '0'); } catch (e) {}
     }

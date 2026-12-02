@@ -37,9 +37,11 @@ body {
 .full-screen-container {
     display: flex;
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
     justify-content: center;
-    align-items: center;
+    align-items: safe center;
+    padding: 16px;
+    overflow-y: auto;
     position: fixed;
     top: 0;
     left: 0;
@@ -51,11 +53,12 @@ body {
 .login-card {
     width: 100%;
     max-width: 420px;
+    margin: auto;
     background: var(--card-bg);
     backdrop-filter: blur(20px);
     border: 1px solid var(--border-color);
     border-radius: 20px;
-    padding: 40px;
+    padding: 32px 24px;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
     text-align: center;
 }
