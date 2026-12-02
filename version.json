@@ -1,5 +1,5 @@
 {
-  "version": "2.1.78",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.78/kutsocial-v2.1.78.zip",
-  "changelog": "Centrado exacto del editor flotante y píldora de borrador sobre el timeline"
+  "version": "2.1.79",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.79/kutsocial-v2.1.79.zip",
+  "changelog": "Corrección de centrado exacto del editor flotante (quitar !important en left)"
 }
