@@ -1,5 +1,5 @@
 {
-  "version": "2.1.75",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.75/kutsocial-v2.1.75.zip",
-  "changelog": "Ocultar barra inferior/FAB cuando sube el teclado en móvil y ajustar modo zen"
+  "version": "2.1.76",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.76/kutsocial-v2.1.76.zip",
+  "changelog": "Modo claro/oscuro completo en ambos temas y novedades visuales/UX de Mastodon 5.0"
 }
