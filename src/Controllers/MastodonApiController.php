@@ -153,6 +153,9 @@ class MastodonApiController {
             'domain' => $domain,
             'title' => $title,
             'version' => '4.6.0-kutsocial',
+            'api_versions' => [
+                'mastodon' => 12
+            ],
             'source_url' => 'https://github.com/ernestoacostame/kutsocial',
             'description' => 'KutSocial: Alternativa ultraligera construida sobre PHP y SQLite.',
             'usage' => [
@@ -344,6 +347,11 @@ class MastodonApiController {
         $redirectUri = htmlspecialchars($_GET['redirect_uri'] ?? '', ENT_QUOTES, 'UTF-8');
         $responseType = htmlspecialchars($_GET['response_type'] ?? '', ENT_QUOTES, 'UTF-8');
         $scope = htmlspecialchars($_GET['scope'] ?? '', ENT_QUOTES, 'UTF-8');
+        $prompt = trim((string)($_GET['prompt'] ?? ''));
+        $promptBanner = '';
+        if ($prompt === 'create') {
+            $promptBanner = '<p style="background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;padding:10px 12px;border-radius:10px;font-size:13px;margin-bottom:18px;">El registro público está deshabilitado en esta instancia. Inicia sesión con tu cuenta existente para continuar.</p>';
+        }
 
         $html = <<<HTML
 <!DOCTYPE html>
@@ -430,7 +438,7 @@ class MastodonApiController {
     <div class="container">
         <h2>Autorizar Acceso</h2>
         <p>Una aplicación externa quiere conectarse a tu cuenta de <strong>KutSocial</strong>.</p>
-        
+        {$promptBanner}
         <form method="POST" action="/oauth/authorize">
             <input type="hidden" name="client_id" value="{$clientId}">
             <input type="hidden" name="redirect_uri" value="{$redirectUri}">
@@ -2519,6 +2527,13 @@ HTML;
             'color' => '',
             'permissions' => '0',
             'highlighted' => false
+        ];
+        $formatted['state'] = [
+            'functional' => true,
+            'confirmed' => true,
+            'approved' => true,
+            'error' => null,
+            'error_code' => null
         ];
 
         return $formatted;
