@@ -387,6 +387,9 @@ button.m5-vis-option.selected .m5-vis-option-check {
 
 /* Mobile adjustments */
 @media (max-width: 768px) {
+    .toot-card {
+        padding: 14px 14px;
+    }
     .composer-card.m5-floating:not(.zen-mode) {
         left: 0;
         right: 0;

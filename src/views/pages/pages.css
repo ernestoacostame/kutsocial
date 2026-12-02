@@ -1256,8 +1256,20 @@ button:hover {
 }
 
 @media(max-width: 768px) {
+    html, body {
+        max-width: 100%;
+        overflow-x: hidden;
+    }
     body {
         flex-direction: column;
+    }
+    .composer-toolbar {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .composer-tools {
+        flex-wrap: wrap;
+        gap: 6px;
     }
     .app-layout {
         flex-direction: column;
