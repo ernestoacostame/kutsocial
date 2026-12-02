@@ -877,6 +877,10 @@ html[data-ui-theme="mastodon"].m5-sidebar-collapsed .m5-scroll-top-text {
         z-index: 1210;
         cursor: pointer;
     }
+    html[data-ui-theme="mastodon"].m5-keyboard-open .m5-mobile-bottom-nav,
+    html[data-ui-theme="mastodon"].m5-keyboard-open button.m5-mobile-fab {
+        display: none !important;
+    }
 }
 
 /* ==========================================================================

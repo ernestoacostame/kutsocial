@@ -1200,6 +1200,10 @@ button:hover {
         z-index: 1210;
         cursor: pointer;
     }
+    html.m5-keyboard-open .m5-mobile-bottom-nav,
+    html.m5-keyboard-open button.m5-mobile-fab {
+        display: none !important;
+    }
     .user-profile-summary {
         margin-top: 15px;
     }
@@ -2756,9 +2760,9 @@ body.composer-zen-active {
     right: 0 !important;
     bottom: 0 !important;
     width: 100vw !important;
-    height: 100vh !important;
+    height: 100dvh !important;
     max-width: 100vw !important;
-    max-height: 100vh !important;
+    max-height: 100dvh !important;
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
@@ -2916,16 +2920,21 @@ body.composer-zen-active {
 
 @media (max-width: 640px) {
     .composer-card.zen-mode .composer-zen-topbar {
-        padding: 14px 14px 10px 14px;
+        padding: 12px 14px 10px 14px;
+    }
+    .composer-card.zen-mode .composer-zen-badge {
+        display: none;
     }
     .composer-card.zen-mode .composer-header {
         padding: 10px 14px;
+        min-height: 120px;
     }
     .composer-card.zen-mode .composer-textarea {
         font-size: 17px !important;
+        min-height: 100px !important;
     }
     .composer-card.zen-mode .composer-toolbar {
-        padding: 10px 14px 16px 14px;
+        padding: 10px 14px calc(14px + env(safe-area-inset-bottom, 0px)) 14px;
         flex-wrap: wrap;
         gap: 10px;
     }

@@ -968,6 +968,24 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
                 if (mainAv.src) m5Av.src = mainAv.src;
             }).observe(mainAv, { attributes: true, attributeFilter: ['src'] });
         }
+        // Ocultar barra inferior y FAB en móvil cuando el teclado virtual está abierto
+        var updateKeyboardState = function() {
+            var ae = document.activeElement;
+            var isInputFocused = ae && (
+                ae.tagName === 'TEXTAREA' ||
+                ae.tagName === 'SELECT' ||
+                (ae.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'file', 'hidden'].includes((ae.type || '').toLowerCase())) ||
+                ae.isContentEditable
+            );
+            var vvReduced = window.visualViewport && (window.visualViewport.height < window.innerHeight * 0.78);
+            var kbOpen = window.innerWidth <= 768 && (Boolean(isInputFocused) || Boolean(vvReduced));
+            document.documentElement.classList.toggle('m5-keyboard-open', kbOpen);
+        };
+        document.addEventListener('focusin', updateKeyboardState);
+        document.addEventListener('focusout', function() { setTimeout(updateKeyboardState, 80); });
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', updateKeyboardState);
+        }
     })();
     </script>
 </body>
