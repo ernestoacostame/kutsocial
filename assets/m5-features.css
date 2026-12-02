@@ -391,14 +391,24 @@ button.m5-vis-option.selected .m5-vis-option-check {
         padding: 14px 14px;
     }
     .composer-card.m5-floating:not(.zen-mode) {
-        left: 0;
-        right: 0;
-        bottom: 0;
-        transform: none;
-        width: 100%;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        transform: none !important;
+        width: 100% !important;
+        max-width: 100% !important;
         max-height: 92dvh;
         border-radius: 16px 16px 0 0 !important;
         padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    .composer-card.m5-floating:not(.zen-mode) .m5-mobile-composer-meta {
+        padding: 4px 18px 0 18px;
+        margin-bottom: 8px;
+    }
+
+    .composer-card.m5-floating:not(.zen-mode) .composer-toolbar {
+        padding: 10px 18px 0 18px;
     }
 
     #modal-composer.m5-floating-composer {
@@ -409,7 +419,7 @@ button.m5-vis-option.selected .m5-vis-option-check {
         width: 100% !important;
         max-width: 100% !important;
         border-radius: 16px 16px 0 0 !important;
-        padding-bottom: env(safe-area-inset-bottom, 0px);
+        padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
     }
 
     #m5-composer-pill {

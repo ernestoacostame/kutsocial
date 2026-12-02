@@ -33,6 +33,9 @@
         <input type="text" id="composer-cw-text" class="cw-textarea" style="height: 36px; padding: 6px 12px; margin-bottom: 8px;" placeholder="<?= __('composer_cw_placeholder') ?>">
     </div>
 
+    <!-- Barra móvil estilo Mastodon (visibilidad + idioma arriba del editor) -->
+    <div class="m5-mobile-composer-meta" id="m5-mobile-composer-meta" hidden></div>
+
     <div class="composer-header" style="position: relative;">
         <img id="composer-avatar" class="user-avatar" src="<?= htmlspecialchars($localUser['avatar'] ?: '/assets/default-avatar.png') ?>" alt="Avatar">
         <textarea id="composer-text" class="composer-textarea" placeholder="<?= __('composer_placeholder') ?>" maxlength="500" oninput="updateCharCount()"></textarea>
@@ -125,12 +128,13 @@
                 </div>
             </div>
             <!-- Selector de Idioma -->
-            <div class="composer-select-wrapper" title="<?= __('language') ?>">
-                <select id="composer-language">
+            <div class="composer-select-wrapper" id="composer-language-wrap" title="<?= __('language') ?>">
+                <select id="composer-language" onchange="m5SyncLanguagePill()">
                     <option value="es">🇪🇸 <?= __('spanish') ?></option>
                     <option value="en">🇺🇸 <?= __('english') ?></option>
                 </select>
                 <span class="material-icons-outlined">translate</span>
+                <span class="m5-lang-code" id="composer-language-code">ES</span>
             </div>
             <!-- Botón Modo Sin Distracción -->
             <button type="button" id="composer-zen-btn" class="composer-tool-btn" onclick="toggleComposerZen()" title="<?= __('composer_distraction_free') ?>">

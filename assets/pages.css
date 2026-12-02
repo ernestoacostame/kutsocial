@@ -1264,12 +1264,61 @@ button:hover {
         flex-direction: column;
     }
     .composer-toolbar {
-        flex-wrap: wrap;
-        gap: 10px;
+        flex-wrap: nowrap;
+        gap: 8px;
+        padding-top: 10px;
+        margin-top: 8px;
     }
     .composer-tools {
-        flex-wrap: wrap;
-        gap: 6px;
+        flex-wrap: nowrap;
+        gap: 2px;
+        min-width: 0;
+    }
+    #composer-zen-btn {
+        display: none !important;
+    }
+    .composer-toolbar > div:last-child {
+        flex-shrink: 0;
+        gap: 10px !important;
+    }
+    .composer-toolbar .btn-publish {
+        padding: 7px 18px;
+        border-radius: 999px;
+        font-size: 13.5px;
+    }
+    .composer-header .user-avatar {
+        width: 34px;
+        height: 34px;
+    }
+    .m5-mobile-composer-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+    }
+    .m5-mobile-composer-meta[hidden] {
+        display: none;
+    }
+    .m5-mobile-composer-meta .composer-select-wrapper {
+        width: auto;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 999px;
+        background: var(--surface-hover, rgba(255, 255, 255, 0.06));
+        border: 1px solid var(--border-color);
+        gap: 5px;
+    }
+    .m5-mobile-composer-meta .composer-select-wrapper .material-icons-outlined {
+        font-size: 15px;
+        color: var(--text-color);
+    }
+    .m5-mobile-composer-meta .m5-lang-code {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-color);
+        letter-spacing: 0.02em;
     }
     .app-layout {
         flex-direction: column;
@@ -1715,6 +1764,14 @@ button:hover {
 
 .composer-select-wrapper:hover .material-icons-outlined {
     color: var(--text-color);
+}
+
+.m5-lang-code {
+    display: none;
+}
+
+.m5-mobile-composer-meta[hidden] {
+    display: none;
 }
 
 .composer-context-bar {

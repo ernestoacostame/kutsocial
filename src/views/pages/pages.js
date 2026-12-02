@@ -8373,6 +8373,46 @@ function m5SyncFloatingPositions() {
 
 window.addEventListener('resize', m5SyncFloatingPositions);
 
+function m5SyncLanguagePill() {
+    const sel = document.getElementById('composer-language');
+    const code = document.getElementById('composer-language-code');
+    if (sel && code) {
+        code.textContent = (sel.value || 'es').toUpperCase();
+    }
+}
+
+function m5SyncMobileComposerBar() {
+    const metaBar = document.getElementById('m5-mobile-composer-meta');
+    const visWrap = document.getElementById('composer-visibility-wrap');
+    const langWrap = document.getElementById('composer-language-wrap');
+    const tools = document.querySelector('.composer-tools');
+    if (!metaBar || !visWrap || !langWrap || !tools) return;
+
+    m5SyncLanguagePill();
+    const isMobile = window.innerWidth <= 768;
+    if (isMobile) {
+        metaBar.hidden = false;
+        if (visWrap.parentElement !== metaBar) metaBar.appendChild(visWrap);
+        if (langWrap.parentElement !== metaBar) metaBar.appendChild(langWrap);
+    } else {
+        metaBar.hidden = true;
+        const zenBtn = document.getElementById('composer-zen-btn');
+        if (visWrap.parentElement !== tools) {
+            zenBtn && zenBtn.parentElement === tools ? tools.insertBefore(visWrap, zenBtn) : tools.appendChild(visWrap);
+        }
+        if (langWrap.parentElement !== tools) {
+            zenBtn && zenBtn.parentElement === tools ? tools.insertBefore(langWrap, zenBtn) : tools.appendChild(langWrap);
+        }
+    }
+}
+
+window.addEventListener('resize', m5SyncMobileComposerBar);
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', m5SyncMobileComposerBar);
+} else {
+    m5SyncMobileComposerBar();
+}
+
 function m5SetFloatingBackdrop(show) {
     let bd = document.getElementById('m5-floating-backdrop');
     if (!bd && show) {
