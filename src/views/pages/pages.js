@@ -8324,6 +8324,48 @@ function m5EnsureInlineFloatingHeader(card) {
     card.insertBefore(header, card.firstChild);
 }
 
+function m5CenterOverTimeline(el) {
+    if (!el) return;
+    if (window.innerWidth <= 768) {
+        el.style.left = '';
+        return;
+    }
+    const main = document.querySelector('.main-content');
+    if (main) {
+        const r = main.getBoundingClientRect();
+        if (r.width > 0) {
+            el.style.left = Math.round(r.left + r.width / 2) + 'px';
+            return;
+        }
+    }
+    el.style.left = '';
+}
+
+function m5SyncFloatingPositions() {
+    const card = document.querySelector('#tab-feed > .composer-card.m5-floating:not(.zen-mode):not(.m5-minimized)');
+    if (card) m5CenterOverTimeline(card);
+    const modal = document.getElementById('modal-composer');
+    if (modal && modal.style.display === 'flex') {
+        const mc = modal.querySelector('.modal-card');
+        if (mc) {
+            if (window.innerWidth > 768) {
+                const main = document.querySelector('.main-content');
+                if (main) {
+                    const r = main.getBoundingClientRect();
+                    const offset = Math.round((r.left + r.width / 2) - window.innerWidth / 2);
+                    mc.style.transform = offset ? `translateX(${offset}px)` : '';
+                }
+            } else {
+                mc.style.transform = '';
+            }
+        }
+    }
+    const pill = document.getElementById('m5-composer-pill');
+    if (pill && pill.classList.contains('show')) m5CenterOverTimeline(pill);
+}
+
+window.addEventListener('resize', m5SyncFloatingPositions);
+
 function m5SetFloatingBackdrop(show) {
     let bd = document.getElementById('m5-floating-backdrop');
     if (!bd && show) {
@@ -8339,7 +8381,10 @@ function m5SetFloatingBackdrop(show) {
 
 function m5DockInlineComposer() {
     const card = document.querySelector('#tab-feed > .composer-card');
-    if (card) card.classList.remove('m5-floating', 'm5-minimized');
+    if (card) {
+        card.classList.remove('m5-floating', 'm5-minimized');
+        card.style.left = '';
+    }
     m5ComposerMinimized = false;
     m5SetFloatingBackdrop(false);
     m5HideDraftPill();
@@ -8369,6 +8414,7 @@ function m5OpenFloatingComposer(opts) {
         m5ComposerMinimized = false;
     }
     m5HideDraftPill();
+    m5SyncFloatingPositions();
     if (!opts.skipDraft) m5RestoreComposerDraft();
     m5ApplyCwDefault();
     if (typeof updateCharCount === 'function') updateCharCount();
@@ -8408,6 +8454,7 @@ function m5RestoreMinimizedComposer() {
         }
     }
     m5HideDraftPill();
+    m5SyncFloatingPositions();
     setTimeout(() => {
         const ta = document.getElementById('composer-text');
         if (ta) ta.focus();
@@ -8455,6 +8502,7 @@ function m5ShowDraftPill() {
     m5UpdateDraftPill();
     pill.classList.add('show');
     document.documentElement.classList.add('m5-composer-minimized');
+    m5CenterOverTimeline(pill);
 }
 
 function m5HideDraftPill() {
@@ -8466,7 +8514,10 @@ function m5HideDraftPill() {
 // Tras publicar / cancelar: acoplar el composer en línea, ocultar la píldora y re-aplicar CW por defecto
 function m5AfterComposerReset() {
     const card = document.querySelector('#tab-feed > .composer-card');
-    if (card) card.classList.remove('m5-floating', 'm5-minimized');
+    if (card) {
+        card.classList.remove('m5-floating', 'm5-minimized');
+        card.style.left = '';
+    }
     m5ComposerMinimized = false;
     m5SetFloatingBackdrop(false);
     m5HideDraftPill();
