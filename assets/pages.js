@@ -109,14 +109,11 @@ function formatRelativeTime(dateInput) {
     } else {
         const isSameYear = date.getFullYear() === now.getFullYear();
         const locale = (window.KUTSOCIAL_LANG === 'en') ? 'en-US' : 'es-ES';
-        const tz = (typeof localStorage !== 'undefined' && localStorage.getItem('kutsocial_timezone')) || 'auto';
-        const dateOpts = {
+        return date.toLocaleDateString(locale, {
             day: 'numeric',
             month: 'short',
             year: isSameYear ? undefined : 'numeric'
-        };
-        if (tz && tz !== 'auto') dateOpts.timeZone = tz;
-        return date.toLocaleDateString(locale, dateOpts);
+        });
     }
 }
 
@@ -265,14 +262,24 @@ window.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Inicializar checkboxes de idiomas para Descubrir / Explorar
+    const exploreLangChecks = document.querySelectorAll('.pref-explore-lang');
+    if (exploreLangChecks.length > 0) {
+        const savedExploreLangs = getExploreLanguages();
+        exploreLangChecks.forEach(cb => {
+            cb.checked = savedExploreLangs.includes(cb.value);
+            cb.addEventListener('change', () => {
+                const selected = Array.from(exploreLangChecks).filter(c => c.checked).map(c => c.value);
+                localStorage.setItem('kutsocial_explore_languages', JSON.stringify(selected.length ? selected : ['es', 'en']));
+            });
+        });
+    }
+
     // Registrar listener de cambio de visibilidad en el composer para actualizar icono
     const visSelect = document.getElementById('composer-visibility');
     if (visSelect) {
         visSelect.addEventListener('change', updateComposerVisibilityIcon);
     }
-
-    if (typeof applyAppearancePreferences === 'function') applyAppearancePreferences();
-    if (typeof initAppearanceSettingsUI === 'function') initAppearanceSettingsUI();
 });
 
 // Event listener de scroll para carga diferida (Infinite Scroll) y control de botones de volver arriba
@@ -385,7 +392,7 @@ function initPublicView() {
     document.getElementById('app-container').style.display = 'flex';
     document.getElementById('login-container').style.display = 'none';
     
-    // Ocultar elementos exclusivos de usuarios registrados en el sidebar
+    // Ocultar elementos exclusivos de usuarios registrados en el sidebar (tema clásico y Mastodon 5.0)
     const linksToHide = [
         'nav-home', 'nav-catchup', 'nav-notifications', 'nav-bookmarks', 'nav-direct',
         'nav-lists', 'nav-collections', 'nav-hashtags', 'nav-profile', 'nav-settings',
@@ -396,17 +403,26 @@ function initPublicView() {
         if (el) el.style.display = 'none';
     });
 
-    // Asegurar que Timeline Local y Federación Pública estén visibles para visitantes
+    const homeHeader = document.getElementById('home-timeline-header');
+    if (homeHeader) homeHeader.style.display = 'none';
+
+    document.querySelectorAll('.m5-icon-bar a[href$="/home"], .m5-icon-bar a[href$="/direct"], .m5-icon-bar a[href$="/notifications"], .m5-account-wrap').forEach(el => {
+        el.style.display = 'none';
+    });
+
+    document.documentElement.classList.add('is-guest');
+
+    // Asegurar que Explorar, Timeline Local y Federación Pública estén visibles para visitantes
     const linksToShow = ['nav-local', 'nav-public'];
     linksToShow.forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.style.display = 'block';
+        if (el) el.style.display = '';
     });
     
     // Mostrar link "Propietario"
     const itemOwner = document.getElementById('nav-item-owner');
     if (itemOwner) {
-        itemOwner.style.display = 'block';
+        itemOwner.style.display = '';
         const ownerLink = document.getElementById('nav-owner-profile');
         if (ownerLink && window.KUTSOCIAL_OWNER) {
             const ownerHandle = window.KUTSOCIAL_OWNER.username || ('id-' + window.KUTSOCIAL_OWNER.id);
@@ -495,86 +511,30 @@ const popularEmojis = [
     '❤️‍🔥', '❤️‍🩹', '❣️', '💕', '💞', '💓', '💗', '💖', '💘', '💝'
 ];
 
-let _notificationsCache = null;
-let _notificationsInFlight = null;
-
-function getNotificationsSignature(followRequests, data) {
-    const frIds = Array.isArray(followRequests) ? followRequests.map(r => r.id).join(',') : '';
-    const nIds = Array.isArray(data) ? data.map(n => `${n.id}:${n.read ? 1 : 0}`).join(',') : '';
-    return `${frIds}|${nIds}`;
-}
-
-function saveNotificationsCache(followRequests, data) {
-    const signature = getNotificationsSignature(followRequests, data);
-    _notificationsCache = { followRequests, data, signature };
-    try {
-        sessionStorage.setItem('kutsocial_notif_cache', JSON.stringify(_notificationsCache));
-    } catch (e) {}
-    return _notificationsCache;
-}
-
-function getCachedNotifications() {
-    if (_notificationsCache) return _notificationsCache;
-    try {
-        const raw = sessionStorage.getItem('kutsocial_notif_cache');
-        if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.data)) {
-                _notificationsCache = parsed;
-                return _notificationsCache;
-            }
-        }
-    } catch (e) {}
-    return null;
-}
-
-function invalidateNotificationsCache() {
-    _notificationsCache = null;
-    try { sessionStorage.removeItem('kutsocial_notif_cache'); } catch (e) {}
-    const list = document.getElementById('notifications-list');
-    if (list) list.dataset.signature = '';
-}
-
-async function fetchNotificationsBundle() {
-    if (_notificationsInFlight) return _notificationsInFlight;
-    _notificationsInFlight = (async () => {
-        const headers = { 'Authorization': `Bearer ${token}` };
-        const [frRes, notifRes] = await Promise.all([
-            fetch('/api/v1/follow_requests', { headers }).catch(() => null),
-            fetch('/api/v1/notifications', { headers })
-        ]);
-
-        let followRequests = [];
-        if (frRes && frRes.ok) {
-            try { followRequests = await frRes.json(); } catch (e) {}
-        }
-
-        const resText = await notifRes.text();
-        let data;
-        try {
-            data = JSON.parse(resText);
-        } catch (jsonErr) {
-            const err = new Error('INVALID_JSON');
-            err.rawText = resText;
-            throw err;
-        }
-
-        return saveNotificationsCache(
-            Array.isArray(followRequests) ? followRequests : [],
-            Array.isArray(data) ? data : []
-        );
-    })().finally(() => {
-        _notificationsInFlight = null;
-    });
-    return _notificationsInFlight;
-}
-
 async function updateNotificationBadge() {
     if (!token) return;
     try {
-        const bundle = await fetchNotificationsBundle();
-        const frCount = bundle.followRequests.length;
-        const notifCount = bundle.data.filter(n => !n.read).length;
+        let frCount = 0;
+        try {
+            const frRes = await fetch('/api/v1/follow_requests', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (frRes.ok) {
+                const frData = await frRes.json();
+                frCount = Array.isArray(frData) ? frData.length : 0;
+            }
+        } catch (e) {}
+
+        let notifCount = 0;
+        try {
+            const res = await fetch('/api/v1/notifications', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                const data = await res.json();
+                notifCount = Array.isArray(data) ? data.filter(n => !n.read).length : 0;
+            }
+        } catch (e) {}
 
         const total = frCount + notifCount;
         const badge = document.getElementById('nav-notifications-count');
@@ -620,9 +580,21 @@ function handlePathRouting() {
         path = path.substring(base.length);
         if (!path.startsWith('/')) path = '/' + path;
     }
-    if (path === '/public' || path === '/home' || path === '/local' || path === '/bookmarks' || path === '/direct' || path.startsWith('/list_') || path.startsWith('/tag_')) {
-        const type = path.substring(1);
+    if (path === '/public' || path === '/home' || path === '/local' || path === '/bookmarks' || path === '/favourites' || path === '/liked' || path === '/direct' || path.startsWith('/list_') || path.startsWith('/tag_')) {
+        let type = (path === '/liked') ? 'favourites' : path.substring(1);
+        if (!token && (type === 'home' || type === 'bookmarks' || type === 'favourites' || type === 'direct')) {
+            return false;
+        }
         switchTimeline(type, true);
+        return true;
+    } else if (path === '/explore') {
+        if (!token) return false;
+        showTab('explore', true);
+        return true;
+    } else if (path === '/mutes' || path === '/blocks' || path === '/followers' || path === '/following') {
+        const listType = path.substring(1);
+        const ownerId = window.KUTSOCIAL_CURRENT_USER?.id || window.KUTSOCIAL_OWNER?.id || currentProfileData?.id;
+        loadUsersList(listType, ownerId);
         return true;
     } else if (path === '/notifications' || path === '/lists' || path === '/collections' || path === '/followed-hashtags' || path === '/profile' || path === '/search-results' || path === '/catchup') {
         const tab = path.substring(1);
@@ -646,7 +618,8 @@ function handlePathRouting() {
     } else if (path.includes('/statuses/')) {
         const parts = path.split('/');
         const statusId = parts[parts.length - 1];
-        viewTootThread(statusId, true);
+        const sp = new URLSearchParams(window.location.search);
+        viewTootThread(statusId, true, sp.get('resolve_url'), sp.get('source_domain'), sp.get('remote_id'));
         return true;
     }
     return false;
@@ -658,6 +631,7 @@ window.addEventListener('popstate', () => {
 
 // Inicializar Aplicación Autenticada
 async function initApp() {
+    document.documentElement.classList.remove('is-guest');
     document.getElementById('login-container').style.display = 'none';
     document.getElementById('app-container').style.display = 'flex';
 
@@ -700,8 +674,9 @@ async function initApp() {
     }
 
     // Cargar la versión dinámica desde el servidor
-    if (window.KUTSOCIAL_VERSION) {
-        document.getElementById('stat-version').innerText = 'v' + window.KUTSOCIAL_VERSION;
+    const statVersionEl = document.getElementById('stat-version');
+    if (window.KUTSOCIAL_VERSION && statVersionEl) {
+        statVersionEl.innerText = 'v' + window.KUTSOCIAL_VERSION;
     }
 
     // 2. Obtener estadísticas de instancia
@@ -729,7 +704,8 @@ async function initApp() {
         }
     } else if (activeSection === 'thread-view') {
         if (activeThreadId) {
-            viewTootThread(activeThreadId, true);
+            const sp = new URLSearchParams(window.location.search);
+            viewTootThread(activeThreadId, true, sp.get('resolve_url'), sp.get('source_domain'), sp.get('remote_id'));
         }
     } else if (activeSection === 'search-results') {
         showTab('search-results', true);
@@ -739,6 +715,14 @@ async function initApp() {
             const searchInputs = document.querySelectorAll('.sidebar-search-input');
             searchInputs.forEach(input => input.value = q);
             performSearch(q);
+        }
+    } else if (activeSection === 'users-list') {
+        const cleanPath = window.location.pathname.replace(/\/+$/, '').split('/').pop();
+        if (['mutes', 'blocks', 'followers', 'following'].includes(cleanPath)) {
+            const ownerId = window.KUTSOCIAL_CURRENT_USER?.id || window.KUTSOCIAL_OWNER?.id || currentProfileData?.id;
+            loadUsersList(cleanPath, ownerId);
+        } else {
+            showTab('users-list', true);
         }
     } else {
         showTab(activeSection, true);
@@ -784,14 +768,45 @@ async function loadTimeline(loadMore = false) {
     isLoadingToots = true;
 
     const feed = showFeedContainer(currentTimeline);
+    const homeHeader = document.getElementById('home-timeline-header');
+    if (homeHeader) {
+        homeHeader.style.display = (currentTimeline === 'home') ? 'flex' : 'none';
+    }
     let loadingIndicator = null;
-    const isTimelineChange = !loadMore && (lastRenderedTimeline !== currentTimeline || feed.innerHTML === '' || feed.innerHTML.includes('Cargando toots...'));
+    let isTimelineChange = !loadMore && (lastRenderedTimeline !== currentTimeline || feed.innerHTML === '' || feed.innerHTML.includes('Cargando toots...'));
+    const hf = (currentTimeline === 'home' && typeof getHomeFilters === 'function') ? getHomeFilters() : { boosts: true, quotes: true, replies: true };
+    const homeFilterKey = `${hf.boosts ? 1 : 0}${hf.quotes ? 1 : 0}${hf.replies ? 1 : 0}`;
 
     if (!loadMore) {
         if (isTimelineChange) {
-            feed.innerHTML = '<div style="text-align:center; padding: 20px; color: var(--text-muted);">Cargando toots...</div>';
-            lastId = 0;
-            oldestId = null;
+            let renderedFromCache = false;
+            if (currentTimeline === 'home') {
+                try {
+                    const cachedRaw = sessionStorage.getItem('kutsocial_home_cache_v1');
+                    if (cachedRaw) {
+                        const cached = JSON.parse(cachedRaw);
+                        if (cached && cached.key === homeFilterKey && Array.isArray(cached.toots) && cached.toots.length > 0) {
+                            feed.innerHTML = '';
+                            lastId = 0;
+                            oldestId = null;
+                            cached.toots.forEach(toot => {
+                                const idInt = parseInt(toot.id);
+                                if (idInt > lastId) lastId = idInt;
+                                if (oldestId === null || idInt < oldestId) oldestId = idInt;
+                                prependToot(toot, false);
+                            });
+                            lastRenderedTimeline = 'home';
+                            isTimelineChange = false;
+                            renderedFromCache = true;
+                        }
+                    }
+                } catch (e) {}
+            }
+            if (!renderedFromCache) {
+                feed.innerHTML = '<div style="text-align:center; padding: 20px; color: var(--text-muted);">Cargando toots...</div>';
+                lastId = 0;
+                oldestId = null;
+            }
         }
         hasMoreToots = true;
     } else {
@@ -804,11 +819,14 @@ async function loadTimeline(loadMore = false) {
 
     let url = '/api/v1/timelines/public';
     if (currentTimeline === 'home') {
-        url = '/api/v1/timelines/home';
+        const hf = typeof getHomeFilters === 'function' ? getHomeFilters() : { boosts: true, quotes: true, replies: true };
+        url = `/api/v1/timelines/home?show_boosts=${hf.boosts ? '1' : '0'}&show_quotes=${hf.quotes ? '1' : '0'}&show_replies=${hf.replies ? '1' : '0'}`;
     } else if (currentTimeline === 'local') {
         url = '/api/v1/timelines/public?local=true';
     } else if (currentTimeline === 'bookmarks') {
         url = '/api/v1/bookmarks';
+    } else if (currentTimeline === 'favourites') {
+        url = '/api/v1/favourites';
     } else if (currentTimeline === 'direct') {
         url = '/api/v1/conversations';
     } else if (currentTimeline.startsWith('list_')) {
@@ -885,6 +903,11 @@ async function loadTimeline(loadMore = false) {
         }
 
         if (!loadMore) {
+            if (currentTimeline === 'home') {
+                try {
+                    sessionStorage.setItem('kutsocial_home_cache_v1', JSON.stringify({ key: homeFilterKey, toots: toots }));
+                } catch (e) {}
+            }
             lastRenderedTimeline = currentTimeline;
             if (currentTimeline !== 'bookmarks' && currentTimeline !== 'direct') {
                 startStreaming();
@@ -1072,6 +1095,60 @@ function prependToot(toot, isNew = false) {
     }
 }
 
+const __hydrateQueue = [];
+const __hydrateInFlight = new Set();
+let __hydrateActive = 0;
+
+function queueHydrateEmptyToot(card, toot, isMain) {
+    const id = String(toot.id || '');
+    if (!id || __hydrateInFlight.has(id)) return;
+    __hydrateInFlight.add(id);
+    __hydrateQueue.push({ card, toot, isMain });
+    drainHydrateQueue();
+}
+
+function drainHydrateQueue() {
+    while (__hydrateActive < 3 && __hydrateQueue.length > 0) {
+        const job = __hydrateQueue.shift();
+        __hydrateActive++;
+        fetch(`/api/v1/statuses/${encodeURIComponent(job.toot.id)}/hydrate`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` }
+        })
+        .then(r => r.ok ? r.json() : null)
+        .then(hydrated => {
+            if (!job.card || !job.card.isConnected) return;
+            const tmp = document.createElement('div');
+            tmp.innerHTML = (hydrated && hydrated.content) ? hydrated.content : '';
+            const hasNow = hydrated && (
+                hydrated.reblog ||
+                hydrated.quote ||
+                (Array.isArray(hydrated.media_attachments) && hydrated.media_attachments.length > 0) ||
+                hydrated.poll ||
+                hydrated.card ||
+                (tmp.textContent || '').trim() !== ''
+            );
+            if (hasNow) {
+                const freshCard = createThreadTootElement(hydrated, job.isMain);
+                job.card.replaceWith(freshCard);
+            } else {
+                const ph = job.card.querySelector('.toot-empty-hydrate');
+                if (ph) {
+                    const link = job.toot.url || job.toot.uri || '';
+                    ph.innerHTML = link
+                        ? `<a href="${escapeHTML(link)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="color: var(--text-muted); text-decoration: underline;">${escapeHTML(link)}</a>`
+                        : '—';
+                }
+            }
+        })
+        .catch(() => {})
+        .finally(() => {
+            __hydrateActive--;
+            drainHydrateQueue();
+        });
+    }
+}
+
 function createThreadTootElement(toot, isMain = false) {
     let isReblog = false;
     let rebloggedBy = null;
@@ -1200,13 +1277,12 @@ function createThreadTootElement(toot, isMain = false) {
 
     let contentHTML = `<div class="toot-content" style="${isMain ? 'font-size: 18px; line-height: 1.5; margin-bottom: 12px;' : ''}">${sanitizedContent}</div>`;
     if (toot.sensitive) {
-        const autoExpandCW = localStorage.getItem('kutsocial_expand_cw') === 'true';
         contentHTML = `
             <div style="margin-top: 8px;">
                 <span style="color: #f59e0b; font-weight: 600; font-size: 13.5px;">⚠️ Advertencia: ${escapeHTML(toot.spoiler_text || 'CW')}</span>
                 <div>
-                    <button class="cw-spoiler-btn" onclick="toggleCWSpoiler(this)">${autoExpandCW ? 'Ocultar' : 'Mostrar más'}</button>
-                    <div class="cw-spoiler-content" style="display: ${autoExpandCW ? 'block' : 'none'};">
+                    <button class="cw-spoiler-btn" onclick="toggleCWSpoiler(this)">Mostrar más</button>
+                    <div class="cw-spoiler-content" style="display: none;">
                         <div class="toot-content" style="${isMain ? 'font-size: 18px; line-height: 1.5;' : ''}">${sanitizedContent}</div>
                     </div>
                 </div>
@@ -1266,27 +1342,24 @@ function createThreadTootElement(toot, isMain = false) {
                     ? 'position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-color); background: #0b0c10; width: 100%; aspect-ratio: 1.5; display: flex; flex-direction: column;'
                     : 'position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-color); background: #0b0c10; width: 100%; display: flex; flex-direction: column;';
 
-                const mediaDisplayPref = localStorage.getItem('kutsocial_media_display') || 'warn_sensitive';
-                const shouldHideMedia = mediaDisplayPref === 'warn_all' ? true : (mediaDisplayPref === 'show_all' ? false : !!toot.sensitive);
-
                 const wrapperStyle = isMultiMedia
-                    ? `display: ${shouldHideMedia ? 'none' : 'block'}; position: relative; width: 100%; height: 100%;`
-                    : `display: ${shouldHideMedia ? 'none' : 'block'}; position: relative; width: 100%;`;
+                    ? `display: ${toot.sensitive ? 'none' : 'block'}; position: relative; width: 100%; height: 100%;`
+                    : `display: ${toot.sensitive ? 'none' : 'block'}; position: relative; width: 100%;`;
 
                 const innerWrapperStyle = isMultiMedia
                     ? `display: flex; justify-content: center; width: 100%; height: 100%; position: relative;`
                     : `display: flex; justify-content: center; width: 100%; position: relative;`;
 
                 const placeholderStyle = isMultiMedia
-                    ? `display: ${shouldHideMedia ? 'flex' : 'none'}; height: 100%; align-items: center; justify-content: center; flex-direction: column; background: #16181d; color: #ff9800; cursor: pointer; user-select: none;`
-                    : `display: ${shouldHideMedia ? 'flex' : 'none'}; height: 220px; align-items: center; justify-content: center; flex-direction: column; background: #16181d; color: #ff9800; cursor: pointer; user-select: none;`;
+                    ? `display: ${toot.sensitive ? 'flex' : 'none'}; height: 100%; align-items: center; justify-content: center; flex-direction: column; background: #16181d; color: #ff9800; cursor: pointer; user-select: none;`
+                    : `display: ${toot.sensitive ? 'flex' : 'none'}; height: 220px; align-items: center; justify-content: center; flex-direction: column; background: #16181d; color: #ff9800; cursor: pointer; user-select: none;`;
 
                 mediaHTML += `
-                    <div class="toot-media-card" data-sensitive="${shouldHideMedia ? 'true' : 'false'}" style="${cardStyle}">
+                    <div class="toot-media-card" data-sensitive="${toot.sensitive ? 'true' : 'false'}" style="${cardStyle}">
                         
                         <!-- Botón superior derecho de ocultar/mostrar -->
                         <button class="media-toggle-btn" onclick="event.stopPropagation(); toggleMediaVisibility(this)" style="position: absolute; top: 12px; right: 12px; background: rgba(0,0,0,0.65); color: #fff; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px; border: none; cursor: pointer; z-index: 20; transition: background 0.2s;">
-                            ${shouldHideMedia ? 'Show' : 'Hide'}
+                            ${toot.sensitive ? 'Show' : 'Hide'}
                         </button>
 
                         <!-- Contenedor del elemento multimedia -->
@@ -1327,36 +1400,7 @@ function createThreadTootElement(toot, isMain = false) {
 
     // Renderizar Tarjeta de Enlace (Card preview) si existe
     let cardHTML = '';
-    // Helper para extraer ID de vídeo de YouTube (watch, youtu.be, shorts, live, embed)
-    const extractYouTubeId = (urlStr) => {
-        if (!urlStr) return null;
-        const m = String(urlStr).match(/(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^"'\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?=[&#?\s"'<]|$)/i);
-        return m ? m[1] : null;
-    };
-
-    let ytVideoId = toot.card ? extractYouTubeId(toot.card.url) : null;
-    if (!ytVideoId && toot.content) {
-        const tmpMatch = String(toot.content).match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?[^\s"'<>]+|shorts\/[a-zA-Z0-9_-]{11}|live\/[a-zA-Z0-9_-]{11}|embed\/[a-zA-Z0-9_-]{11})|youtu\.be\/[a-zA-Z0-9_-]{11})/i);
-        if (tmpMatch) {
-            ytVideoId = extractYouTubeId(tmpMatch[0]);
-        }
-    }
-
-    if (ytVideoId) {
-        const ytThumb = proxyUrl(`https://i.ytimg.com/vi/${ytVideoId}/hqdefault.jpg`);
-        const ytTitle = (toot.card && toot.card.title) ? escapeHTML(toot.card.title) : 'YouTube';
-        cardHTML = `
-            <div class="toot-youtube-embed" data-yt-id="${ytVideoId}" onclick="event.stopPropagation(); if(!this.dataset.loaded){ this.dataset.loaded='1'; this.innerHTML='<iframe src=\\'https://www.youtube-nocookie.com/embed/${ytVideoId}?autoplay=1\\' style=\\'width:100%;height:100%;border:0;\\' allow=\\'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\\' allowfullscreen></iframe>'; }" style="position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; margin-top: 12px; border: 1px solid var(--border-color); background: #000; cursor: pointer;">
-                <img src="${ytThumb}" alt="${ytTitle}" loading="lazy" style="width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.9;">
-                <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.25);">
-                    <div style="width: 64px; height: 44px; border-radius: 12px; background: rgba(255,0,0,0.9); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
-                        <span class="material-icons" style="color: #fff; font-size: 32px;">play_arrow</span>
-                    </div>
-                </div>
-                ${(toot.card && toot.card.title) ? `<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 14px; background: linear-gradient(transparent, rgba(0,0,0,0.85)); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${ytTitle}</div>` : ''}
-            </div>
-        `;
-    } else if (toot.card) {
+    if (toot.card) {
         const card = toot.card;
         const authorAttributionHTML = (card.author_name && card.author_url) ? `
             <div style="display: flex; align-items: center; gap: 6px; margin-top: 8px; border-top: 1px dashed rgba(255,255,255,0.05); padding-top: 6px; font-size: 11.5px; color: var(--text-muted);">
@@ -1451,6 +1495,17 @@ function createThreadTootElement(toot, isMain = false) {
         displayNameHTML = replaceCustomEmojis(displayNameHTML, toot.account.emojis);
     }
 
+    const hasMedia = Array.isArray(toot.media_attachments) && toot.media_attachments.length > 0;
+    const hasCard = !!(toot.card && (toot.card.url || toot.card.title));
+    const hasPoll = !!(toot.poll && Array.isArray(toot.poll.options) && toot.poll.options.length > 0);
+    const hasQuote = !!(toot.quote && (toot.quote.id || toot.quote.quoted_status));
+    const tmpText = document.createElement('div');
+    tmpText.innerHTML = toot.content || '';
+    const isEmptyCard = !isReblog && !hasQuote && !hasMedia && !hasPoll && !hasCard && (tmpText.textContent || '').trim() === '';
+    const effectiveContentHTML = isEmptyCard
+        ? `<div class="toot-content toot-empty-hydrate" style="color: var(--text-muted); font-size: 13px; font-style: italic;">${__('loading', 'Cargando...')}</div>`
+        : contentHTML;
+
     card.innerHTML = `
         ${reblogHeaderHTML}
         <div class="toot-card-body">
@@ -1464,9 +1519,9 @@ function createThreadTootElement(toot, isMain = false) {
                         ${toot.visibility === 'direct' ? `<span class="badge-direct">MENSAJE PRIVADO</span>` : ''}
                         ${toot.visibility === 'private' ? `<span class="badge-private">SOLO SEGUIDORES</span>` : ''}
                     </a>
-                    <a href="${tootStatusHref}" class="toot-time clickable-actor" onclick="event.preventDefault(); event.stopPropagation(); viewTootThread('${toot.id}')" title="${absoluteDateStr}">${relativeDateStr}</a>
+                    <a href="${tootStatusHref}" class="toot-time clickable-actor" onclick="event.preventDefault(); event.stopPropagation(); openCardThreadFromEl(this)" title="${absoluteDateStr}">${relativeDateStr}</a>${toot.edited_at ? `<button type="button" class="toot-edited-badge" onclick="event.preventDefault(); event.stopPropagation(); openStatusHistoryModalFromEl(this)" title="${__('toot_view_history', 'Ver historial de ediciones')}" style="background: none; border: none; padding: 0; margin-left: 6px; color: var(--text-muted); font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; opacity: 0.85;"><span class="material-icons-outlined" style="font-size: 13px;">edit</span>${__('toot_edited', 'Editado')}</button>` : ''}
                 </div>
-                ${contentHTML}
+                ${effectiveContentHTML}
                 ${mediaHTML}
                 ${cardHTML}
                 ${pollHTML}
@@ -1476,13 +1531,13 @@ function createThreadTootElement(toot, isMain = false) {
                     <button class="toot-action-btn btn-reply" onclick="event.stopPropagation(); handleReplyButtonClick(this)" title="${__('toot_reply', 'Responder')}">
                         <span class="material-icons-outlined">chat_bubble_outline</span> <span>${toot.replies_count || 0}</span>
                     </button>
-                    <button class="toot-action-btn ${favClass}" onclick="event.stopPropagation(); toggleFavourite('${toot.id}', this)" title="${__('toot_favorite', 'Favorito')}">
+                    <button class="toot-action-btn btn-fav ${favClass}" onclick="event.stopPropagation(); toggleFavourite('${toot.id}', this)" title="${__('toot_favorite', 'Favorito')}">
                         <span class="${toot.favourited ? 'material-icons' : 'material-icons-outlined'}">${toot.favourited ? 'star' : 'star_border'}</span> <span class="fav-count">${toot.favourites_count || 0}</span>
                     </button>
                     <button class="toot-action-btn btn-reblog ${toot.reblogged ? 'active-reblog' : ''}" data-reblog-toot-id="${toot.id}" onclick="handleReblogButtonClick('${toot.id}', this, event)" title="${__('toot_boost', 'Compartir / Citar')}">
                         <span class="${toot.reblogged ? 'material-icons' : 'material-icons-outlined'}" style="${toot.reblogged ? 'color: #10b981;' : ''}">repeat</span> <span class="reblog-count" style="${toot.reblogged ? 'color: #10b981; font-weight: bold;' : ''}">${toot.reblogs_count || 0}</span>
                     </button>
-                    <button class="toot-action-btn ${bookmarkClass}" onclick="event.stopPropagation(); toggleBookmark('${toot.id}', this)" title="${__('toot_bookmark', 'Guardar')}">
+                    <button class="toot-action-btn btn-bookmark ${bookmarkClass}" onclick="event.stopPropagation(); toggleBookmark('${toot.id}', this)" title="${__('toot_bookmark', 'Guardar')}">
                         <span class="${toot.bookmarked ? 'material-icons' : 'material-icons-outlined'}">${toot.bookmarked ? 'bookmark' : 'bookmark_border'}</span>
                     </button>
                     ${isMyToot ? `
@@ -1503,7 +1558,10 @@ function createThreadTootElement(toot, isMain = false) {
     `;
 
     // Click on the card to navigate to the thread
-    card.addEventListener('click', (e) => {
+    if (isEmptyCard && token) {
+        queueHydrateEmptyToot(card, toot, isMain);
+    }
+    card.addEventListener('click', async (e) => {
         if (isMain) return;
         
         // Don't navigate if selecting text
@@ -1519,17 +1577,141 @@ function createThreadTootElement(toot, isMain = false) {
         }
 
         // If clicking on other interactive container elements, do not navigate
-        if (e.target.closest('.toot-actions') || e.target.closest('.toot-poll-card') || e.target.closest('.toot-link-card') || e.target.closest('.toot-youtube-embed') || e.target.closest('.media-alt-popup')) {
+        if (e.target.closest('.toot-actions') || e.target.closest('.toot-poll-card') || e.target.closest('.toot-link-card') || e.target.closest('.media-alt-popup')) {
             return;
         }
 
-        viewTootThread(toot.id);
+        const remoteUrl = toot.is_remote_explore ? (toot.uri || toot.url || null) : null;
+        const srcDomain = toot.explore_source_domain || null;
+        const remId = toot.explore_remote_id || null;
+        const localId = await resolveExploreCardStatus(toot);
+        viewTootThread(localId, false, remoteUrl, srcDomain, remId);
     });
 
     return card;
 }
 
-function handleReplyButtonClick(btn) {
+async function resolveExploreCardStatus(elOrToot) {
+    const toot = elOrToot && elOrToot.closest ? elOrToot.closest('.toot-card')?._toot : elOrToot;
+    if (!toot) return elOrToot;
+    if (!toot.is_remote_explore || !(toot.url || toot.uri)) return toot.id;
+
+    try {
+        const headers = { 'Accept': 'application/json' };
+        if (typeof token !== 'undefined' && token) headers['Authorization'] = `Bearer ${token}`;
+        const primaryUrl = toot.uri || toot.url;
+        const fallbackUrl = (toot.url && toot.url !== primaryUrl) ? `&fallback_url=${encodeURIComponent(toot.url)}` : '';
+        const res = await fetch(`/api/v1/statuses/resolve?url=${encodeURIComponent(primaryUrl)}${fallbackUrl}`, { headers });
+        if (res.ok) {
+            const resolved = await res.json();
+            if (resolved && resolved.id) {
+                toot.id = resolved.id;
+                toot.is_remote_explore = false;
+                if (resolved.account && resolved.account.id && toot.account) {
+                    toot.account.id = resolved.account.id;
+                }
+                return resolved.id;
+            }
+        }
+    } catch (e) {
+        console.error('Error resolving explore status:', e);
+    }
+    return toot.id;
+}
+
+async function openCardThreadFromEl(el) {
+    const card = el?.closest ? el.closest('.toot-card') : null;
+    const toot = card?._toot;
+    if (!toot) return;
+    const remoteUrl = toot.is_remote_explore ? (toot.uri || toot.url || null) : null;
+    const srcDomain = toot.explore_source_domain || null;
+    const remId = toot.explore_remote_id || null;
+    const localId = await resolveExploreCardStatus(toot);
+    viewTootThread(localId, false, remoteUrl, srcDomain, remId);
+}
+
+function openStatusHistoryModalFromEl(el) {
+    const card = el?.closest ? el.closest('.toot-card') : null;
+    const toot = card?._toot;
+    if (toot) openStatusHistoryModal(toot);
+}
+
+async function openStatusHistoryModal(toot) {
+    if (!toot || !toot.id) return;
+    const existing = document.getElementById('status-history-modal');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'status-history-modal';
+    overlay.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.65); backdrop-filter:blur(4px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+
+    const modal = document.createElement('div');
+    modal.style.cssText = 'width:100%; max-width:560px; max-height:82vh; overflow-y:auto; background:var(--card-bg, #18181f); color:var(--text-color, #fff); border:1px solid var(--border-color, rgba(255,255,255,0.12)); border-radius:16px; padding:20px; box-shadow:0 20px 50px rgba(0,0,0,0.45);';
+    modal.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--border-color, rgba(255,255,255,0.1));">
+            <h3 style="margin:0; font-size:17px; display:flex; align-items:center; gap:8px;">
+                <span class="material-icons-outlined" style="font-size:20px; color:var(--primary, #6366f1);">history</span>
+                <span>${__('toot_history_title', 'Historial de ediciones')}</span>
+            </h3>
+            <button type="button" onclick="document.getElementById('status-history-modal')?.remove()" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:20px; padding:4px;">✕</button>
+        </div>
+        <div id="status-history-body" style="display:flex; flex-direction:column; gap:14px;">
+            <div style="text-align:center; padding:24px; color:var(--text-muted);">${__('loading', 'Cargando...')}</div>
+        </div>
+    `;
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+
+    const bodyEl = document.getElementById('status-history-body');
+    try {
+        const headers = { 'Accept': 'application/json' };
+        if (typeof token !== 'undefined' && token) headers['Authorization'] = `Bearer ${token}`;
+        const qs = new URLSearchParams();
+        if (toot.explore_source_domain) qs.set('source_domain', toot.explore_source_domain);
+        if (toot.explore_remote_id) qs.set('remote_id', toot.explore_remote_id);
+        const qStr = qs.toString() ? `?${qs.toString()}` : '';
+        const res = await fetch(`/api/v1/statuses/${encodeURIComponent(toot.id)}/history${qStr}`, { headers });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const edits = await res.json();
+        if (!Array.isArray(edits) || edits.length === 0) {
+            bodyEl.innerHTML = `<div style="text-align:center; padding:24px; color:var(--text-muted);">${__('toot_history_empty', 'No hay versiones anteriores registradas.')}</div>`;
+            return;
+        }
+
+        const total = edits.length;
+        const reversed = edits.map((ed, idx) => ({ ed, idx })).reverse();
+        bodyEl.innerHTML = '';
+        reversed.forEach(({ ed, idx }) => {
+            let label = __('toot_history_edit_n', 'Edición #:n').replace(':n', idx);
+            if (idx === 0) label = __('toot_history_original', 'Versión original');
+            if (idx === total - 1) label = __('toot_history_current', 'Versión actual');
+
+            const d = parseDate(ed.created_at);
+            const dateStr = d ? d.toLocaleString() : (ed.created_at || '');
+            let html = sanitizeHTML(ed.content || '');
+            if (ed.emojis) html = replaceCustomEmojis(html, ed.emojis);
+            const spoiler = ed.spoiler_text ? `<div style="font-size:12.5px; font-weight:600; color:var(--warning, #f59e0b); margin-bottom:6px;">CW: ${escapeHTML(ed.spoiler_text)}</div>` : '';
+
+            const item = document.createElement('div');
+            item.style.cssText = 'border:1px solid var(--border-color, rgba(255,255,255,0.1)); border-radius:12px; padding:14px; background:rgba(255,255,255,0.02);';
+            if (idx === total - 1) item.style.borderColor = 'var(--primary, #6366f1)';
+            item.innerHTML = `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; font-size:12px; color:var(--text-muted);">
+                    <span style="font-weight:700; color:${idx === total - 1 ? 'var(--primary, #6366f1)' : 'var(--text-color)'};">${escapeHTML(label)}</span>
+                    <span>${escapeHTML(dateStr)}</span>
+                </div>
+                ${spoiler}
+                <div class="toot-content" style="font-size:14.5px; line-height:1.5;">${html}</div>
+            `;
+            bodyEl.appendChild(item);
+        });
+    } catch (e) {
+        bodyEl.innerHTML = `<div style="text-align:center; padding:24px; color:var(--error, #ef4444);">${__('error_loading', 'Error al cargar el historial.')}</div>`;
+    }
+}
+
+async function handleReplyButtonClick(btn) {
     if (!token) {
         showLoginModal();
         return;
@@ -1537,6 +1719,7 @@ function handleReplyButtonClick(btn) {
     const card = btn.closest('.toot-card');
     if (card && card._toot) {
         const toot = card._toot;
+        await resolveExploreCardStatus(toot);
         initReplyToToot(toot);
     }
 }
@@ -1551,7 +1734,7 @@ function handleEditButtonClick(btn) {
 
 let activeReblogMenu = null;
 
-function handleReblogButtonClick(tootId, btn, event) {
+async function handleReblogButtonClick(tootId, btn, event) {
     if (event) {
         event.stopPropagation();
         event.preventDefault();
@@ -1569,11 +1752,7 @@ function handleReblogButtonClick(tootId, btn, event) {
     const card = btn.closest('.toot-card');
     if (!card || !card._toot) return;
     const toot = card._toot;
-
-    if ((event && event.shiftKey) || localStorage.getItem('kutsocial_quick_boost') === 'true') {
-        executeReblog(tootId, btn, !toot.reblogged);
-        return;
-    }
+    tootId = await resolveExploreCardStatus(toot);
 
     const rect = btn.getBoundingClientRect();
     const menu = document.createElement('div');
@@ -1645,6 +1824,7 @@ async function executeReblog(tootId, btn, isReblog) {
                 
                 if (targetToot.reblogged) {
                     rebBtn.classList.add('active-reblog');
+                    triggerActionBurst(rebBtn, '#34d399', 'kut-anim-boost');
                     if (icon) {
                         icon.className = 'material-icons';
                         icon.style.color = '#10b981';
@@ -2370,7 +2550,7 @@ function showTab(tabName, fromHashChange = false) {
 
     document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
     
-    const tabs = ['feed', 'profile', 'profile-view', 'thread-view', 'notifications', 'users-list', 'search-results', 'lists', 'collections', 'followed-hashtags', 'catchup'];
+    const tabs = ['feed', 'explore', 'profile', 'profile-view', 'thread-view', 'notifications', 'users-list', 'search-results', 'lists', 'collections', 'followed-hashtags', 'catchup'];
     tabs.forEach(t => {
         const el = document.getElementById('tab-' + t);
         if (el) el.style.display = 'none';
@@ -2378,6 +2558,11 @@ function showTab(tabName, fromHashChange = false) {
 
     if (tabElement) {
         tabElement.style.display = (tabName === 'lists' || tabName === 'collections') ? 'flex' : 'block';
+    }
+
+    const homeHeader = document.getElementById('home-timeline-header');
+    if (homeHeader) {
+        homeHeader.style.display = (tabName === 'feed' && currentTimeline === 'home') ? 'flex' : 'none';
     }
 
     updateRightSidebarVisibility(tabName, currentTimeline);
@@ -2440,23 +2625,53 @@ function showTab(tabName, fromHashChange = false) {
         const navCatchup = document.getElementById('nav-catchup');
         if (navCatchup) navCatchup.classList.add('active');
         initCatchUpTab();
+    } else if (tabName === 'explore') {
+        const navExp = document.getElementById('nav-explore');
+        if (navExp) navExp.classList.add('active');
+        initExplorePage();
     }
 }
 
 async function loadNotifications() {
     const list = document.getElementById('notifications-list');
-    if (!list) return;
-
-    const cached = getCachedNotifications();
-    if (cached) {
-        renderNotificationsList(list, cached.followRequests, cached.data, cached.signature);
-    } else {
-        list.innerHTML = '<div style="text-align:center; padding: 20px; color: var(--text-muted);">Cargando notificaciones...</div>';
-    }
-
+    list.innerHTML = '<div style="text-align:center; padding: 20px; color: var(--text-muted);">Cargando notificaciones...</div>';
+    
+    updateNotificationBadge();
+    
     try {
-        const bundle = await fetchNotificationsBundle();
-        const { followRequests, data, signature } = bundle;
+        // 1. Obtener solicitudes de seguimiento pendientes
+        let followRequests = [];
+        try {
+            const frRes = await fetch('/api/v1/follow_requests', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (frRes.ok) {
+                followRequests = await frRes.json();
+            }
+        } catch (e) {
+            console.error("Error al cargar solicitudes de seguimiento", e);
+        }
+
+        // 2. Obtener notificaciones estándar
+        const res = await fetch('/api/v1/notifications', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const resText = await res.text();
+        let data;
+        try {
+            data = JSON.parse(resText);
+        } catch (jsonErr) {
+            console.error("Error parsing JSON. Raw response was:", resText);
+            list.innerHTML = `<div style="text-align:left; padding: 20px; color: var(--error);">
+                <h4>Error del Servidor (no es JSON válido)</h4>
+                <p>El servidor devolvió HTML/Texto en lugar de JSON. Detalle:</p>
+                <div style="background: rgba(0,0,0,0.3); padding: 15px; border-radius: 8px; font-family: monospace; max-height: 400px; overflow: auto; border: 1px solid var(--border-color); color: var(--text-color);">
+                    ${escapeHTML(resText)}
+                </div>
+            </div>`;
+            return;
+        }
+        list.innerHTML = '';
 
         // Sincronizar lectura con Markers API (Mona, Ivory, etc.) y ocultar badge
         if (Array.isArray(data) && data.length > 0) {
@@ -2482,36 +2697,6 @@ async function loadNotifications() {
                 badge.style.display = 'none';
             }
         }
-
-        renderNotificationsList(list, followRequests, data, signature);
-    } catch (e) {
-        if (e && e.message === 'INVALID_JSON') {
-            console.error("Error parsing JSON. Raw response was:", e.rawText);
-            if (!cached) {
-                list.innerHTML = `<div style="text-align:left; padding: 20px; color: var(--error);">
-                    <h4>Error del Servidor (no es JSON válido)</h4>
-                    <p>El servidor devolvió HTML/Texto en lugar de JSON. Detalle:</p>
-                    <div style="background: rgba(0,0,0,0.3); padding: 15px; border-radius: 8px; font-family: monospace; max-height: 400px; overflow: auto; border: 1px solid var(--border-color); color: var(--text-color);">
-                        ${escapeHTML(e.rawText || '')}
-                    </div>
-                </div>`;
-            }
-            return;
-        }
-        console.error("Error al cargar notificaciones:", e);
-        if (!cached) {
-            list.innerHTML = `<div style="text-align:center; padding: 20px; color: var(--error);">Error al cargar notificaciones: ${escapeHTML(e.message)}<pre style="text-align:left; font-size:11px; margin-top:10px; max-height:200px; overflow:auto; background:rgba(0,0,0,0.2); padding:10px; border-radius:6px;">${escapeHTML(e.stack)}</pre></div>`;
-        }
-    }
-}
-
-function renderNotificationsList(list, followRequests, data, signature) {
-    if (list.dataset.hasCache === '1' && list.dataset.signature === signature) {
-        return;
-    }
-    list.dataset.hasCache = '1';
-    list.dataset.signature = signature;
-    list.innerHTML = '';
         
         // 3. Renderizar solicitudes de seguimiento pendientes en la parte superior
         followRequests.forEach(req => {
@@ -2820,6 +3005,10 @@ function renderNotificationsList(list, followRequests, data, signature) {
                 list.appendChild(div);
             }
         });
+    } catch (e) {
+        console.error("Error al cargar notificaciones:", e);
+        list.innerHTML = `<div style="text-align:center; padding: 20px; color: var(--error);">Error al cargar notificaciones: ${escapeHTML(e.message)}<pre style="text-align:left; font-size:11px; margin-top:10px; max-height:200px; overflow:auto; background:rgba(0,0,0,0.2); padding:10px; border-radius:6px;">${escapeHTML(e.stack)}</pre></div>`;
+    }
 }
 
 async function respondFollowRequest(id, action) {
@@ -2829,7 +3018,6 @@ async function respondFollowRequest(id, action) {
             headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
-            invalidateNotificationsCache();
             loadNotifications();
         } else {
             alert('Error al procesar la solicitud de seguimiento.');
@@ -2847,7 +3035,6 @@ async function dismissNotification(id, element) {
             headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
-            invalidateNotificationsCache();
             element.remove();
             const list = document.getElementById('notifications-list');
             if (list.children.length === 0) {
@@ -2869,7 +3056,6 @@ async function clearAllNotifications() {
             headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
-            invalidateNotificationsCache();
             // Actualizar interfaz visual localmente de inmediato sin recargar el DOM
             const items = document.querySelectorAll('.notification-item');
             items.forEach(item => {
@@ -3128,135 +3314,8 @@ function switchModalProfileSettingsTab(subtab = 'edit') {
     });
 }
 
-function applyAppearancePreferences() {
-    const mode = localStorage.getItem('kutsocial_color_mode') || 'dark';
-    const resolvedMode = mode === 'auto'
-        ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
-        : mode;
-    document.documentElement.setAttribute('data-color-mode', resolvedMode);
-
-    const accent = localStorage.getItem('kutsocial_accent_color') || 'indigo';
-    document.documentElement.setAttribute('data-accent', accent);
-
-    const contrast = localStorage.getItem('kutsocial_contrast') || 'auto';
-    const resolvedContrast = contrast === 'auto'
-        ? (window.matchMedia && window.matchMedia('(prefers-contrast: more)').matches ? 'high' : 'normal')
-        : contrast;
-    document.documentElement.setAttribute('data-contrast', resolvedContrast);
-
-    const emojiStyle = localStorage.getItem('kutsocial_emoji_style') || 'auto';
-    document.documentElement.setAttribute('data-emoji-style', emojiStyle);
-
-    if (localStorage.getItem('kutsocial_reduce_motion') === 'true') document.documentElement.setAttribute('data-reduce-motion', '1');
-    else document.documentElement.removeAttribute('data-reduce-motion');
-
-    if (localStorage.getItem('kutsocial_system_font') === 'true') document.documentElement.setAttribute('data-system-font', '1');
-    else document.documentElement.removeAttribute('data-system-font');
-
-    if (localStorage.getItem('kutsocial_system_scrollbar') === 'true') document.documentElement.setAttribute('data-system-scrollbar', '1');
-    else document.documentElement.removeAttribute('data-system-scrollbar');
-
-    if (localStorage.getItem('kutsocial_show_stats') === 'false') document.documentElement.setAttribute('data-hide-stats', '1');
-    else document.documentElement.removeAttribute('data-hide-stats');
-}
-
-function initAppearanceSettingsUI() {
-    if (window.matchMedia) {
-        window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => {
-            if ((localStorage.getItem('kutsocial_color_mode') || 'dark') === 'auto') applyAppearancePreferences();
-        });
-        window.matchMedia('(prefers-contrast: more)').addEventListener?.('change', () => {
-            if ((localStorage.getItem('kutsocial_contrast') || 'auto') === 'auto') applyAppearancePreferences();
-        });
-    }
-
-    const bindRadioGroup = (name, key, defaultVal) => {
-        const current = localStorage.getItem(key) || defaultVal;
-        document.querySelectorAll(`input[name="${name}"]`).forEach(radio => {
-            radio.checked = (radio.value === current);
-            radio.addEventListener('change', () => {
-                if (radio.checked) {
-                    localStorage.setItem(key, radio.value);
-                    applyAppearancePreferences();
-                }
-            });
-        });
-    };
-
-    bindRadioGroup('appearance_mode', 'kutsocial_color_mode', 'dark');
-    bindRadioGroup('appearance_accent', 'kutsocial_accent_color', 'indigo');
-    bindRadioGroup('appearance_contrast', 'kutsocial_contrast', 'auto');
-    bindRadioGroup('appearance_emoji_style', 'kutsocial_emoji_style', 'auto');
-
-    const tzSelect = document.getElementById('appearance-timezone-select');
-    if (tzSelect) {
-        const savedTz = localStorage.getItem('kutsocial_timezone') || 'auto';
-        let zones = ['UTC', 'America/Havana', 'America/Mexico_City', 'America/New_York', 'America/Bogota', 'America/Lima', 'America/Santiago', 'America/Argentina/Buenos_Aires', 'Europe/Madrid', 'Europe/London'];
-        if (typeof Intl !== 'undefined' && typeof Intl.supportedValuesOf === 'function') {
-            try { zones = Intl.supportedValuesOf('timeZone'); } catch (e) {}
-        }
-        zones.forEach(z => {
-            const opt = document.createElement('option');
-            opt.value = z;
-            opt.textContent = z;
-            tzSelect.appendChild(opt);
-        });
-        tzSelect.value = savedTz;
-        tzSelect.addEventListener('change', () => {
-            localStorage.setItem('kutsocial_timezone', tzSelect.value);
-        });
-    }
-
-    const bindCheckbox = (id, key, defaultChecked, onChange) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        const raw = localStorage.getItem(key);
-        el.checked = raw === null ? defaultChecked : (raw === 'true');
-        el.addEventListener('change', () => {
-            localStorage.setItem(key, el.checked ? 'true' : 'false');
-            if (onChange) onChange(el.checked);
-        });
-    };
-
-    bindCheckbox('pref-reduce-motion', 'kutsocial_reduce_motion', false, applyAppearancePreferences);
-    bindCheckbox('pref-system-font', 'kutsocial_system_font', false, applyAppearancePreferences);
-    bindCheckbox('pref-system-scrollbar', 'kutsocial_system_scrollbar', false, applyAppearancePreferences);
-    bindCheckbox('pref-warn-delete', 'kutsocial_warn_delete', true);
-    bindCheckbox('pref-quick-boost', 'kutsocial_quick_boost', false);
-    bindCheckbox('pref-expand-cw', 'kutsocial_expand_cw', false);
-    bindCheckbox('pref-show-stats', 'kutsocial_show_stats', true, applyAppearancePreferences);
-
-    const mediaDisplaySel = document.getElementById('pref-media-display');
-    if (mediaDisplaySel) {
-        mediaDisplaySel.value = localStorage.getItem('kutsocial_media_display') || 'warn_sensitive';
-        mediaDisplaySel.addEventListener('change', () => {
-            localStorage.setItem('kutsocial_media_display', mediaDisplaySel.value);
-        });
-    }
-
-    const defaultVisSel = document.getElementById('pref-default-visibility');
-    if (defaultVisSel) {
-        defaultVisSel.value = localStorage.getItem('kutsocial_default_visibility') || 'public';
-        defaultVisSel.addEventListener('change', () => {
-            localStorage.setItem('kutsocial_default_visibility', defaultVisSel.value);
-            const compVis = document.getElementById('composer-visibility');
-            if (compVis) {
-                compVis.value = defaultVisSel.value;
-                if (typeof updateComposerVisibilityIcon === 'function') updateComposerVisibilityIcon();
-            }
-        });
-    }
-
-    const compVis = document.getElementById('composer-visibility');
-    const savedDefaultVis = localStorage.getItem('kutsocial_default_visibility');
-    if (compVis && savedDefaultVis) {
-        compVis.value = savedDefaultVis;
-        if (typeof updateComposerVisibilityIcon === 'function') updateComposerVisibilityIcon();
-    }
-}
-
 function switchProfileSettingsTab(subtab = 'edit') {
-    const tabs = ['edit', 'privacy', 'appearance', 'import'];
+    const tabs = ['edit', 'privacy', 'import'];
     tabs.forEach(t => {
         const content = document.getElementById('subtab-content-profile-' + t);
         const btn = document.getElementById('btn-subtab-profile-' + t);
@@ -3689,26 +3748,34 @@ async function processQueueNow() {
 }
 
 async function loadUsersList(type, accountId) {
-    if (!accountId) {
+    if (!accountId && type !== 'mutes' && type !== 'blocks') {
         accountId = (typeof activeProfileViewId !== 'undefined' && activeProfileViewId)
             || (typeof lastLoadedProfile !== 'undefined' && lastLoadedProfile?.id)
             || window.KUTSOCIAL_ACTIVE_PROFILE_VIEW_ID
             || document.getElementById('tab-profile-view')?.dataset?.accountId
+            || window.KUTSOCIAL_CURRENT_USER?.id
+            || window.KUTSOCIAL_OWNER?.id
             || currentProfileData?.id;
     }
-    if (!accountId) {
+    if (!accountId && type !== 'mutes' && type !== 'blocks') {
         console.warn('loadUsersList: No se pudo determinar el ID de la cuenta.');
         return;
     }
     
     if (document.getElementById('tab-users-list')) {
-        showTab('users-list');
+        showTab('users-list', true);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     
     const titleEl = document.getElementById('users-list-title');
     if (titleEl) {
-        titleEl.innerText = type === 'followers' ? 'Seguidores' : 'Siguiendo';
+        const titles = {
+            followers: 'Seguidores',
+            following: 'Siguiendo',
+            mutes: 'Silenciados',
+            blocks: 'Bloqueados'
+        };
+        titleEl.innerText = titles[type] || 'Usuarios';
     }
     
     const container = document.getElementById('users-list-container');
@@ -3717,9 +3784,10 @@ async function loadUsersList(type, accountId) {
     }
     
     try {
-        const endpoint = type === 'followers' 
-            ? `/api/v1/accounts/${accountId}/followers?limit=80` 
-            : `/api/v1/accounts/${accountId}/following?limit=80`;
+        let endpoint = `/api/v1/accounts/${accountId}/following?limit=80`;
+        if (type === 'followers') endpoint = `/api/v1/accounts/${accountId}/followers?limit=80`;
+        else if (type === 'mutes') endpoint = '/api/v1/mutes?limit=80';
+        else if (type === 'blocks') endpoint = '/api/v1/blocks?limit=80';
             
         const res = await fetch(endpoint, {
             headers: { 'Authorization': `Bearer ${token}` }
@@ -3779,9 +3847,8 @@ async function loadUsersList(type, accountId) {
             // Bio / resumen
             let bioHTML = '';
             if (user.note) {
-                const tmp = document.createElement('div');
-                tmp.innerHTML = user.note;
-                const plainBio = (tmp.textContent || tmp.innerText || '').trim();
+                const doc = new DOMParser().parseFromString(user.note, 'text/html');
+                const plainBio = (doc.body.textContent || '').trim();
                 if (plainBio) {
                     bioHTML = `<div class="user-list-bio">${escapeHTML(plainBio)}</div>`;
                 }
@@ -4007,7 +4074,7 @@ function renderProfileData(account) {
 
             const verifiedBadge = f.verified_at ? `<span class="verified-badge">✓</span>` : '';
             card.innerHTML = `
-                <span class="field-label" title="${f.name}">${f.name}</span>
+                <span class="field-label" title="${escapeHTML(f.name || '')}">${escapeHTML(f.name || '')}</span>
                 <span class="field-value">${valHTML} ${verifiedBadge}</span>
             `;
             fieldsGrid.appendChild(card);
@@ -4130,7 +4197,7 @@ async function viewProfile(accountId, fromHashChange = false) {
             actionBtn.style.background = 'var(--primary)';
             actionBtn.onclick = () => showLoginModal();
             document.getElementById('profile-view-manage-lists-btn').style.display = 'none';
-        } else if ((currentProfileData && String(account.id) === String(currentProfileData.id)) || (token && window.KUTSOCIAL_OWNER && String(account.id) === String(window.KUTSOCIAL_OWNER.id))) {
+        } else if (currentProfileData && String(account.id) === String(currentProfileData.id)) {
             actionBtn.innerText = 'Editar perfil';
             actionBtn.style.background = 'rgba(255,255,255,0.06)';
             actionBtn.onclick = () => openEditProfileModal();
@@ -4537,6 +4604,10 @@ function reloadCurrentTimeline(forceReset = false) {
             lastId = 0;
             oldestId = null;
             const feed = showFeedContainer(currentTimeline);
+    const homeHeader = document.getElementById('home-timeline-header');
+    if (homeHeader) {
+        homeHeader.style.display = (currentTimeline === 'home') ? 'flex' : 'none';
+    }
             if (feed) feed.innerHTML = '<div style="text-align:center; padding: 20px; color: var(--text-muted);">' + __('loading', 'Cargando toots...') + '</div>';
             isLoadingToots = false;
         }
@@ -4600,6 +4671,28 @@ async function toggleTootOptionsMenu(tootId, btn, event) {
     activeTootOptionsMenu = menu;
     document.body.appendChild(menu);
 
+    // Opción: Expandir publicación
+    const optExpand = document.createElement('button');
+    optExpand.innerHTML = `<span class="material-icons-outlined">open_in_full</span> <span>${__('toot_expand', 'Expandir publicación')}</span>`;
+    setupMenuBtn(optExpand, () => {
+        menu.remove();
+        activeTootOptionsMenu = null;
+        viewTootThread(toot.id);
+    });
+    menu.appendChild(optExpand);
+
+    // Opción: Ver historial de ediciones (si está editado)
+    if (toot.edited_at) {
+        const optHist = document.createElement('button');
+        optHist.innerHTML = `<span class="material-icons-outlined">history</span> <span>${__('toot_view_history', 'Ver historial de ediciones')}</span>`;
+        setupMenuBtn(optHist, () => {
+            menu.remove();
+            activeTootOptionsMenu = null;
+            openStatusHistoryModal(toot);
+        });
+        menu.appendChild(optHist);
+    }
+
     // Opción: Abrir página original
     const postUrl = toot.url || toot.uri;
     if (postUrl) {
@@ -4629,6 +4722,59 @@ async function toggleTootOptionsMenu(tootId, btn, event) {
             }
         });
         menu.appendChild(optCopy);
+
+        // Opción: Compartir
+        const optShare = document.createElement('button');
+        optShare.innerHTML = `<span class="material-icons-outlined">share</span> <span>${__('toot_share', 'Compartir')}</span>`;
+        setupMenuBtn(optShare, async () => {
+            menu.remove();
+            activeTootOptionsMenu = null;
+            if (navigator.share) {
+                try { await navigator.share({ url: postUrl }); } catch (e) {}
+            } else if (navigator.clipboard) {
+                await navigator.clipboard.writeText(postUrl);
+                alert(__('copied_to_clipboard', 'Enlace copiado al portapapeles'));
+            }
+        });
+        menu.appendChild(optShare);
+    }
+
+    // Opción: Silenciar conversación
+    if (token) {
+        const optMuteConv = document.createElement('button');
+        optMuteConv.innerHTML = `<span class="material-icons-outlined">notifications_off</span> <span>${__('toot_mute_conversation', 'Silenciar conversación')}</span>`;
+        setupMenuBtn(optMuteConv, async () => {
+            menu.remove();
+            activeTootOptionsMenu = null;
+            const res = await fetch(`/api/v1/statuses/${toot.id}/mute`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok && card) card.remove();
+        });
+        menu.appendChild(optMuteConv);
+    }
+
+    // Opciones: Mencionar y Enviar mensaje directo
+    const acctMention = account.acct || account.username || '';
+    if (acctMention) {
+        const optMention = document.createElement('button');
+        optMention.innerHTML = `<span class="material-icons-outlined">alternate_email</span> <span>${__('toot_mention_user', 'Mencionar a')} @${escapeHTML(acctMention)}</span>`;
+        setupMenuBtn(optMention, () => {
+            menu.remove();
+            activeTootOptionsMenu = null;
+            openComposerWithMention(`@${acctMention} `, 'public');
+        });
+        menu.appendChild(optMention);
+
+        const optDM = document.createElement('button');
+        optDM.innerHTML = `<span class="material-icons-outlined">mail_outline</span> <span>${__('toot_message_user', 'Mensaje a')} @${escapeHTML(acctMention)}</span>`;
+        setupMenuBtn(optDM, () => {
+            menu.remove();
+            activeTootOptionsMenu = null;
+            openComposerWithMention(`@${acctMention} `, 'direct');
+        });
+        menu.appendChild(optDM);
     }
 
     // Opción: Ver perfil
@@ -4647,33 +4793,40 @@ async function toggleTootOptionsMenu(tootId, btn, event) {
         separator.style = 'height: 1px; background: rgba(255,255,255,0.08); margin: 4px 0;';
         menu.appendChild(separator);
 
-        const relLoading = document.createElement('div');
-        relLoading.style = 'padding: 6px 14px; font-size: 12px; color: var(--text-muted);';
-        relLoading.innerText = 'Cargando opciones...';
-        menu.appendChild(relLoading);
+        window.__tootRelCache = window.__tootRelCache || {};
+        const accKey = String(account.id || '');
+        const initialRel = window.__tootRelCache[accKey] || {
+            muting: false,
+            blocking: false,
+            domain_blocking: false,
+            following: !!(account.relationship && account.relationship.following),
+            only_replies_to_me: false
+        };
 
-        try {
-            const relRes = await fetch(`/api/v1/accounts/relationships?id[]=${encodeURIComponent(account.id)}`, {
+        const modBox = document.createElement('div');
+        modBox.style = 'display: flex; flex-direction: column;';
+        menu.appendChild(modBox);
+        renderTootModerationItems(modBox, account, toot, initialRel, btn, rect);
+
+        if (!window.__tootRelCache[accKey]) {
+            fetch(`/api/v1/accounts/relationships?id[]=${encodeURIComponent(account.id)}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
-            });
-            if (relLoading.parentNode) {
-                relLoading.remove();
-            }
-            if (activeTootOptionsMenu !== menu) return;
-
-            let rel = { muting: false, blocking: false, domain_blocking: false };
-            if (relRes.ok) {
-                const rels = await relRes.json();
-                if (rels && rels[0]) rel = rels[0];
-            }
-            renderTootModerationItems(menu, account, toot, rel, btn, rect);
-        } catch (err) {
-            console.error(err);
-            if (relLoading.parentNode) {
-                relLoading.remove();
-            }
-            if (activeTootOptionsMenu !== menu) return;
-            renderTootModerationItems(menu, account, toot, { muting: false, blocking: false, domain_blocking: false }, btn, rect);
+            }).then(r => r.ok ? r.json() : null).then(rels => {
+                const fresh = rels && rels[0] ? rels[0] : null;
+                if (!fresh) return;
+                window.__tootRelCache[accKey] = fresh;
+                if (activeTootOptionsMenu !== menu || !modBox.parentNode) return;
+                const changed = !!fresh.muting !== !!initialRel.muting ||
+                    !!fresh.blocking !== !!initialRel.blocking ||
+                    !!fresh.domain_blocking !== !!initialRel.domain_blocking ||
+                    !!fresh.following !== !!initialRel.following ||
+                    !!fresh.only_replies_to_me !== !!initialRel.only_replies_to_me;
+                if (changed) {
+                    modBox.innerHTML = '';
+                    renderTootModerationItems(modBox, account, toot, fresh, btn, rect);
+                    adjustMenuPosition(menu, rect);
+                }
+            }).catch(() => {});
         }
     }
 
@@ -4733,6 +4886,7 @@ function renderTootModerationItems(menu, account, toot, rel, btn, rect) {
             headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
+            if (window.__tootRelCache) delete window.__tootRelCache[String(account.id || '')];
             alert(isMuted ? __('toot_unmuted_success', 'Usuario desilenciado con éxito') : __('toot_muted_success', 'Usuario silenciado con éxito'));
             reloadCurrentTimeline();
         } else {
@@ -5146,11 +5300,22 @@ function formatStatNumber(num) {
 // ---------------------------
 // VISTA DE CONVERSACIÓN / HILO
 // ---------------------------
-async function viewTootThread(statusId, fromHashChange = false) {
+async function viewTootThread(statusId, fromHashChange = false, resolveUrl = null, sourceDomain = null, remoteId = null) {
     if (!statusId) return;
+    if (!resolveUrl && !sourceDomain && !remoteId && window.location.search) {
+        const sp = new URLSearchParams(window.location.search);
+        resolveUrl = sp.get('resolve_url');
+        sourceDomain = sp.get('source_domain');
+        remoteId = sp.get('remote_id');
+    }
     if (!document.getElementById('tab-thread-view')) {
         const base = window.KUTSOCIAL_BASE_PATH || '';
-        window.location.href = `${base}/statuses/${statusId}`;
+        const sp = new URLSearchParams();
+        if (resolveUrl) sp.set('resolve_url', resolveUrl);
+        if (sourceDomain) sp.set('source_domain', sourceDomain);
+        if (remoteId) sp.set('remote_id', remoteId);
+        const qs = sp.toString() ? `?${sp.toString()}` : '';
+        window.location.href = `${base}/statuses/${statusId}${qs}`;
         return;
     }
     
@@ -5184,7 +5349,12 @@ async function viewTootThread(statusId, fromHashChange = false) {
     try {
         const headers = { 'Accept': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
-        const res = await fetch(`/api/v1/statuses/${statusId}/context`, {
+        const ctxParams = new URLSearchParams();
+        if (resolveUrl) ctxParams.set('resolve_url', resolveUrl);
+        if (sourceDomain) ctxParams.set('source_domain', sourceDomain);
+        if (remoteId) ctxParams.set('remote_id', remoteId);
+        const ctxQuery = ctxParams.toString() ? `?${ctxParams.toString()}` : '';
+        const res = await fetch(`/api/v1/statuses/${statusId}/context${ctxQuery}`, {
             headers: headers
         });
         if (!res.ok) throw new Error("Error cargando hilo");
@@ -5235,6 +5405,7 @@ async function toggleFavourite(statusId, btn) {
         showLoginModal();
         return;
     }
+    statusId = await resolveExploreCardStatus(btn);
     const isFav = btn.classList.contains('active-fav');
     const action = isFav ? 'unfavourite' : 'favourite';
     try {
@@ -5261,6 +5432,7 @@ async function toggleFavourite(statusId, btn) {
                     icon.textContent = 'star';
                     icon.className = 'material-icons';
                 }
+                triggerActionBurst(btn, '#fbbf24', 'kut-anim-pop');
             }
         }
     } catch (e) {
@@ -5273,6 +5445,7 @@ async function toggleBookmark(statusId, btn) {
         showLoginModal();
         return;
     }
+    statusId = await resolveExploreCardStatus(btn);
     const isBookmarked = btn.classList.contains('active-bookmark');
     const action = isBookmarked ? 'unbookmark' : 'bookmark';
     try {
@@ -5294,6 +5467,7 @@ async function toggleBookmark(statusId, btn) {
                     icon.textContent = 'bookmark';
                     icon.className = 'material-icons';
                 }
+                triggerActionBurst(btn, '#60a5fa', 'kut-anim-pop');
             }
         }
     } catch (e) {
@@ -5301,10 +5475,59 @@ async function toggleBookmark(statusId, btn) {
     }
 }
 
-async function deleteToot(statusId, btn) {
-    if (localStorage.getItem('kutsocial_warn_delete') !== 'false') {
-        if (!confirm('¿Estás seguro de que deseas eliminar este toot?')) return;
+function triggerActionBurst(btn, color = '#fbbf24', animClass = 'kut-anim-pop') {
+    if (!btn) return;
+    const icon = btn.querySelector('.material-icons, .material-icons-outlined');
+    if (icon) {
+        if (typeof icon.animate === 'function') {
+            if (animClass === 'kut-anim-boost') {
+                icon.animate([
+                    { transform: 'rotate(0deg) scale(1)' },
+                    { transform: 'rotate(180deg) scale(1.32)', offset: 0.45 },
+                    { transform: 'rotate(360deg) scale(1)' }
+                ], { duration: 460, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+            } else {
+                icon.animate([
+                    { transform: 'scale(1)' },
+                    { transform: 'scale(1.45)', offset: 0.35 },
+                    { transform: 'scale(0.86)', offset: 0.68 },
+                    { transform: 'scale(1)' }
+                ], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+            }
+        } else {
+            icon.classList.remove('kut-anim-pop', 'kut-anim-boost');
+            void icon.offsetWidth;
+            icon.classList.add(animClass);
+            setTimeout(() => icon.classList.remove(animClass), 500);
+        }
     }
+
+    const rect = (icon || btn).getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const count = 9;
+    for (let i = 0; i < count; i++) {
+        const spark = document.createElement('span');
+        const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.35 - 0.17);
+        const dist = 16 + Math.random() * 14;
+        const size = 3.5 + Math.random() * 2.5;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist;
+        spark.style.cssText = `position:fixed; left:${cx}px; top:${cy}px; width:${size}px; height:${size}px; border-radius:50%; background:${color}; box-shadow:0 0 8px ${color}; pointer-events:none; z-index:99999; transform:translate(-50%,-50%);`;
+        document.body.appendChild(spark);
+        if (typeof spark.animate === 'function') {
+            spark.animate([
+                { opacity: 1, transform: 'translate(-50%, -50%) scale(0.4)' },
+                { opacity: 1, transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.15)`, offset: 0.55 },
+                { opacity: 0, transform: `translate(calc(-50% + ${dx * 1.3}px), calc(-50% + ${dy * 1.3}px)) scale(0)` }
+            ], { duration: 520, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' });
+        }
+        setTimeout(() => spark.remove(), 550);
+    }
+}
+
+async function deleteToot(statusId, btn) {
+    if (!confirm('¿Estás seguro de que deseas eliminar este toot?')) return;
     try {
         const res = await fetch(`/api/v1/statuses/${statusId}`, {
             method: 'DELETE',
@@ -8008,5 +8231,190 @@ async function selectGif(gifUrl, title) {
         console.error('Error al procesar/subir GIF de GIPHY:', err);
         tempDiv.remove();
         alert('Error al descargar o subir el GIF seleccionado.');
+    }
+}
+
+// === Home Timeline Filters, Composer Mention & Explore Page ===
+function getHomeFilters() {
+    try {
+        const raw = localStorage.getItem('kutsocial_home_filters');
+        if (raw) {
+            const p = JSON.parse(raw);
+            return {
+                boosts: p.boosts !== false,
+                quotes: p.quotes !== false,
+                replies: p.replies !== false
+            };
+        }
+    } catch (e) {}
+    return { boosts: true, quotes: true, replies: true };
+}
+
+function toggleHomeFilterPopover(event) {
+    if (event) event.stopPropagation();
+    const pop = document.getElementById('home-filter-popover');
+    if (!pop) return;
+    const hf = getHomeFilters();
+    const cbB = document.getElementById('filter-show-boosts');
+    const cbQ = document.getElementById('filter-show-quotes');
+    const cbR = document.getElementById('filter-show-replies');
+    if (cbB) cbB.checked = hf.boosts;
+    if (cbQ) cbQ.checked = hf.quotes;
+    if (cbR) cbR.checked = hf.replies;
+    pop.style.display = (pop.style.display === 'none' || !pop.style.display) ? 'block' : 'none';
+}
+
+document.addEventListener('click', () => {
+    const pop = document.getElementById('home-filter-popover');
+    if (pop && pop.style.display === 'block') pop.style.display = 'none';
+});
+
+function onHomeFilterChange() {
+    const boosts = document.getElementById('filter-show-boosts')?.checked ?? true;
+    const quotes = document.getElementById('filter-show-quotes')?.checked ?? true;
+    const replies = document.getElementById('filter-show-replies')?.checked ?? true;
+    localStorage.setItem('kutsocial_home_filters', JSON.stringify({ boosts, quotes, replies }));
+    if (typeof loadTimeline === 'function') loadTimeline();
+}
+
+function openComposerWithMention(prefix, visibility) {
+    if (typeof openM5NewPost === 'function') openM5NewPost();
+    const textarea = document.getElementById('composer-text');
+    if (textarea) {
+        textarea.value = prefix;
+        textarea.focus();
+    }
+    const visSelect = document.getElementById('composer-visibility');
+    if (visSelect && visibility) visSelect.value = visibility;
+}
+
+let activeExploreTab = 'posts';
+
+function getExploreLanguages() {
+    try {
+        const raw = localStorage.getItem('kutsocial_explore_languages');
+        if (raw) {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr) && arr.length > 0) return arr;
+        }
+    } catch (e) {}
+    return ['es', 'en'];
+}
+
+function initExplorePage() {
+    switchExploreTab(activeExploreTab || 'posts');
+}
+
+function submitExploreSearch() {
+    const q = (document.getElementById('explore-search-input')?.value || '').trim();
+    if (!q) return;
+    const base = window.KUTSOCIAL_BASE_PATH || '';
+    window.location.href = `${base}/search-results?q=${encodeURIComponent(q)}`;
+}
+
+function renderExploreSparkline(history) {
+    if (!Array.isArray(history) || history.length === 0) return '';
+    const pts = history.slice(0, 7).reverse().map(h => parseInt(h.uses || '0', 10));
+    const max = Math.max(1, ...pts);
+    const w = 72, h = 26;
+    const step = pts.length > 1 ? w / (pts.length - 1) : w;
+    const coords = pts.map((v, i) => `${(i * step).toFixed(1)},${(h - 3 - (v / max) * (h - 6)).toFixed(1)}`).join(' ');
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="flex-shrink:0;"><polyline fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${coords}"/></svg>`;
+}
+
+async function switchExploreTab(tab) {
+    activeExploreTab = tab;
+    document.querySelectorAll('.explore-tab-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.exploreTab === tab);
+    });
+    const container = document.getElementById('explore-content-container');
+    if (!container) return;
+    container.innerHTML = `<div style="text-align:center; padding: 30px; color: var(--text-muted);">${__('loading', 'Cargando...')}</div>`;
+    const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+    const base = window.KUTSOCIAL_BASE_PATH || '';
+
+    try {
+        if (tab === 'posts') {
+            const langsParam = encodeURIComponent(getExploreLanguages().join(','));
+            const res = await fetch(`/api/v1/trends/statuses?limit=20&langs=${langsParam}`, { headers });
+            const items = await res.json();
+            container.innerHTML = '';
+            if (!Array.isArray(items) || items.length === 0) {
+                container.innerHTML = `<div style="text-align:center; padding: 30px; color: var(--text-muted);">${__('explore_no_posts', 'No hay publicaciones en tendencia aún.')}</div>`;
+                return;
+            }
+            items.forEach(st => container.appendChild(createThreadTootElement(st, false)));
+        } else if (tab === 'hashtags') {
+            const res = await fetch('/api/v1/trends/tags?limit=20', { headers });
+            const tags = await res.json();
+            if (!Array.isArray(tags) || tags.length === 0) {
+                container.innerHTML = `<div style="text-align:center; padding: 30px; color: var(--text-muted);">${__('explore_no_hashtags', 'No hay hashtags en tendencia aún.')}</div>`;
+                return;
+            }
+            container.innerHTML = '<div style="border:1px solid var(--border-color); border-radius:14px; overflow:hidden;">' + tags.map(t => {
+                const people = t.total_accounts || (t.history?.[0]?.accounts || 0);
+                return `<a class="explore-tag-row" href="${base}/tag_${encodeURIComponent(t.name)}">
+                    <div>
+                        <div style="font-weight:700; font-size:15px;">#${escapeHTML(t.name)}</div>
+                        <div style="font-size:12.5px; color:var(--text-muted);">${people} ${__('explore_people_recently', 'personas recientemente')}</div>
+                    </div>
+                    ${renderExploreSparkline(t.history)}
+                </a>`;
+            }).join('') + '</div>';
+        } else if (tab === 'people') {
+            const res = await fetch('/api/v1/directory?limit=24', { headers });
+            const users = await res.json();
+            if (!Array.isArray(users) || users.length === 0) {
+                container.innerHTML = `<div style="text-align:center; padding: 30px; color: var(--text-muted);">${__('explore_no_people', 'No hay perfiles disponibles.')}</div>`;
+                return;
+            }
+            container.innerHTML = '<div style="display:flex; flex-direction:column; gap:10px;">' + users.map(u => {
+                const doc = new DOMParser().parseFromString(u.note || '', 'text/html');
+                const bio = escapeHTML((doc.body.textContent || '').trim().slice(0, 120));
+                return `<a href="${base}/@${encodeURIComponent(u.acct)}" onclick="event.preventDefault(); viewProfile('${u.id}')" style="display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--border-color); border-radius:12px; text-decoration:none; color:inherit; background:rgba(255,255,255,0.02);">
+                    <img src="${proxyUrl(u.avatar)}" alt="" style="width:44px; height:44px; border-radius:50%; object-fit:cover;">
+                    <div style="min-width:0; flex:1;">
+                        <div style="font-weight:700; font-size:14.5px;">${escapeHTML(u.display_name || u.username)}</div>
+                        <div style="font-size:12.5px; color:var(--text-muted);">@${escapeHTML(u.acct)}</div>
+                        ${bio ? `<div style="font-size:12.5px; color:var(--text-muted); margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${bio}</div>` : ''}
+                    </div>
+                    <span class="explore-posts-badge">${u.statuses_count || 0} ${__('explore_posts_count', 'publicaciones')}</span>
+                </a>`;
+            }).join('') + '</div>';
+        } else if (tab === 'news') {
+            const res = await fetch('/api/v1/trends/links?limit=15', { headers });
+            const links = await res.json();
+            if (!Array.isArray(links) || links.length === 0) {
+                container.innerHTML = `<div style="text-align:center; padding: 30px; color: var(--text-muted);">${__('explore_no_news', 'No hay noticias compartidas aún.')}</div>`;
+                return;
+            }
+            const first = links[0];
+            const firstUses = first.history?.[0]?.uses || 1;
+            let html = `<a class="explore-news-hero" href="${escapeHTML(first.url)}" target="_blank" rel="noopener noreferrer">
+                ${first.image ? `<img src="${proxyUrl(first.image)}" alt="">` : ''}
+                <div style="padding:14px 16px;">
+                    <div style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">${escapeHTML(first.provider_name || '')}</div>
+                    <div style="font-size:17px; font-weight:700; line-height:1.3; margin-bottom:10px;">${escapeHTML(first.title)}</div>
+                    <span class="explore-posts-badge">${firstUses} ${__('explore_posts_count', 'publicaciones')}</span>
+                </div>
+            </a>`;
+            if (links.length > 1) {
+                html += '<div style="border:1px solid var(--border-color); border-radius:14px; overflow:hidden;">' + links.slice(1).map(l => {
+                    const uses = l.history?.[0]?.uses || 1;
+                    return `<a class="explore-news-row" href="${escapeHTML(l.url)}" target="_blank" rel="noopener noreferrer">
+                        <div style="min-width:0; flex:1;">
+                            <div style="font-size:12px; color:var(--text-muted); margin-bottom:3px;">${escapeHTML(l.provider_name || '')}</div>
+                            <div style="font-size:14.5px; font-weight:700; line-height:1.3; margin-bottom:8px;">${escapeHTML(l.title)}</div>
+                            <span class="explore-posts-badge">${uses} ${__('explore_posts_count', 'publicaciones')}</span>
+                        </div>
+                        ${l.image ? `<img class="explore-news-thumb" src="${proxyUrl(l.image)}" alt="">` : ''}
+                    </a>`;
+                }).join('') + '</div>';
+            }
+            container.innerHTML = html;
+        }
+    } catch (e) {
+        console.error(e);
+        container.innerHTML = `<div style="text-align:center; padding: 30px; color: var(--error, #ef4444);">${__('explore_error', 'Error al cargar Explorar.')}</div>`;
     }
 }

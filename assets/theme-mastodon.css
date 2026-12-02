@@ -462,7 +462,8 @@ html[data-ui-theme="mastodon"].m5-sidebar-collapsed .notification-badge {
 /* ==========================================================================
    Columna Central (Feed continuo estilo Mastodon 5.0)
    ========================================================================== */
-html[data-ui-theme="mastodon"] .main-content {
+html[data-ui-theme="mastodon"] .main-content,
+html[data-ui-theme="mastodon"] .app-layout.no-right-sidebar .main-content {
     max-width: 680px;
     width: 100%;
     background: var(--surface-bg);

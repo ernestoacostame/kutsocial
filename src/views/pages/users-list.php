@@ -1,4 +1,4 @@
-<div id="tab-users-list" style="display: none;" class="composer-card">
+<div id="tab-users-list" style="<?= ($section ?? '') === 'users-list' ? 'display: block;' : 'display: none;' ?>" class="composer-card">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 14px; margin-bottom: 20px;">
         <h2 id="users-list-title" style="font-size: 18px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
             <span class="material-icons-outlined" style="color: var(--primary);">people</span> <?= __('users_title', 'Usuarios') ?>

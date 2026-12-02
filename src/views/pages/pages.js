@@ -717,7 +717,7 @@ async function initApp() {
             performSearch(q);
         }
     } else if (activeSection === 'users-list') {
-        const cleanPath = window.location.pathname.replace(window.KUTSOCIAL_BASE_PATH || '', '').replace(/^\//, '');
+        const cleanPath = window.location.pathname.replace(/\/+$/, '').split('/').pop();
         if (['mutes', 'blocks', 'followers', 'following'].includes(cleanPath)) {
             const ownerId = window.KUTSOCIAL_CURRENT_USER?.id || window.KUTSOCIAL_OWNER?.id || currentProfileData?.id;
             loadUsersList(cleanPath, ownerId);
@@ -3748,20 +3748,22 @@ async function processQueueNow() {
 }
 
 async function loadUsersList(type, accountId) {
-    if (!accountId) {
+    if (!accountId && type !== 'mutes' && type !== 'blocks') {
         accountId = (typeof activeProfileViewId !== 'undefined' && activeProfileViewId)
             || (typeof lastLoadedProfile !== 'undefined' && lastLoadedProfile?.id)
             || window.KUTSOCIAL_ACTIVE_PROFILE_VIEW_ID
             || document.getElementById('tab-profile-view')?.dataset?.accountId
+            || window.KUTSOCIAL_CURRENT_USER?.id
+            || window.KUTSOCIAL_OWNER?.id
             || currentProfileData?.id;
     }
-    if (!accountId) {
+    if (!accountId && type !== 'mutes' && type !== 'blocks') {
         console.warn('loadUsersList: No se pudo determinar el ID de la cuenta.');
         return;
     }
     
     if (document.getElementById('tab-users-list')) {
-        showTab('users-list');
+        showTab('users-list', true);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     

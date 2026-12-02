@@ -1864,12 +1864,12 @@ button:hover {
     box-shadow: none !important;
 }
 
-/* Ocultar barra lateral derecha en vistas que no la requieran y expandir el contenido */
+/* Ocultar barra lateral derecha en vistas que no la requieran manteniendo el ancho del contenido */
 .app-layout.no-right-sidebar .right-sidebar {
     display: none !important;
 }
 .app-layout.no-right-sidebar .main-content {
-    max-width: 920px;
+    max-width: 640px;
 }
 
 /* Rediseño de Vista de Listas y Colecciones */
