@@ -1,5 +1,5 @@
 {
-  "version": "2.1.84",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.84/kutsocial-v2.1.84.zip",
-  "changelog": "Transcode uploaded videos to H.264 MP4 and generate JPG thumbnails via ffmpeg"
+  "version": "2.1.85",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.85/kutsocial-v2.1.85.zip",
+  "changelog": "Show upload progress bar and ffmpeg video conversion status"
 }
