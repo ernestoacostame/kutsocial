@@ -1,5 +1,5 @@
 {
-  "version": "2.1.86",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.86/kutsocial-v2.1.86.zip",
-  "changelog": "Ensure even video dimensions for libx264 and log ffmpeg errors"
+  "version": "2.1.87",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.87/kutsocial-v2.1.87.zip",
+  "changelog": "Add Explore offset pagination, load more/infinite scroll, and inline language filter chips"
 }
