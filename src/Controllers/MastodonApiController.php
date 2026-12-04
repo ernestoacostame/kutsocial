@@ -6734,53 +6734,10 @@ HTML;
         if (!empty($mediaIds) && is_array($mediaIds)) {
             $uploadsDir = dirname(Database::getDbPath()) . '/uploads';
             foreach ($mediaIds as $mId) {
-                $mId = preg_replace('/[^a-zA-Z0-9]/', '', $mId);
-                $matches = glob($uploadsDir . "/media_" . $mId . ".*");
-                $matches = array_filter($matches ?: [], function($f) {
-                    return !in_array(strtolower(pathinfo($f, PATHINFO_EXTENSION)), ['txt', 'owner'], true);
-                });
-                $matches = array_values($matches);
-                if (!empty($matches)) {
-                    $filePath = $matches[0];
-                    $filename = basename($filePath);
-                    $fileUrl = "$proto://$domain/data/uploads/$filename";
-                    
-                    $width = 600;
-                    $height = 400;
-                    $aspect = 1.5;
-                    if ($size = @getimagesize($filePath)) {
-                        $width = $size[0];
-                        $height = $size[1];
-                        $aspect = $height > 0 ? $width / $height : 1.0;
-                    }
-
-                    // Cargar descripción de archivo si existe
-                    $descFile = $uploadsDir . "/media_" . $mId . ".txt";
-                    $description = null;
-                    if (file_exists($descFile)) {
-                        $description = trim(file_get_contents($descFile));
-                    }
-
-                    $mediaApiType = self::detectMediaTypeFromUrl($fileUrl);
-                    $mediaAttachments[] = [
-                        'id' => $mId,
-                        'type' => $mediaApiType,
-                        'url' => $fileUrl,
-                        'preview_url' => $fileUrl,
-                        'remote_url' => null,
-                        'text_url' => $fileUrl,
-                        'meta' => [
-                            'focus' => ['x' => 0.0, 'y' => 0.0],
-                            'original' => [
-                                'width' => $width,
-                                'height' => $height,
-                                'size' => "{$width}x{$height}",
-                                'aspect' => $aspect
-                            ]
-                        ],
-                        'description' => $description,
-                        'blurhash' => null
-                    ];
+                $mId = preg_replace('/[^a-zA-Z0-9]/', '', (string)$mId);
+                $att = self::buildLocalMediaAttachment($mId, $uploadsDir, $proto, $domain, null);
+                if ($att) {
+                    $mediaAttachments[] = $att;
                 }
             }
         }
@@ -7449,20 +7406,16 @@ HTML;
 
         file_put_contents($uploadsDir . '/media_' . $mediaId . '.owner', (string)$account['id']);
 
+        if (str_starts_with($realMime, 'video/')) {
+            $videoResult = self::processUploadedVideo($targetFile, $uploadsDir, $mediaId, $ext);
+            $targetFile = $videoResult['filePath'];
+            $filename = $videoResult['filename'];
+        }
+
         self::log("uploadMedia: Archivo '$filename' ({$file['size']} bytes) subido con éxito por el usuario '{$account['username']}'");
 
         $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
         $domain = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $fileUrl = "$proto://$domain/data/uploads/$filename";
-
-        $width = 600;
-        $height = 400;
-        $aspect = 1.5;
-        if ($size = @getimagesize($targetFile)) {
-            $width = $size[0];
-            $height = $size[1];
-            $aspect = $height > 0 ? $width / $height : 1.0;
-        }
 
         $description = trim($_POST['description'] ?? $_GET['description'] ?? '');
         if (!empty($description)) {
@@ -7470,13 +7423,150 @@ HTML;
             file_put_contents($descFile, $description);
         }
 
-        $mediaApiType = self::detectMediaTypeFromUrl($fileUrl);
-
-        $attachment = [
+        $attachment = self::buildLocalMediaAttachment($mediaId, $uploadsDir, $proto, $domain) ?? [
             'id' => $mediaId,
-            'type' => $mediaApiType,
+            'type' => self::detectMediaTypeFromUrl("$proto://$domain/data/uploads/$filename"),
+            'url' => "$proto://$domain/data/uploads/$filename",
+            'preview_url' => "$proto://$domain/data/uploads/$filename",
+            'remote_url' => null,
+            'text_url' => "$proto://$domain/data/uploads/$filename",
+            'meta' => [
+                'focus' => ['x' => 0.0, 'y' => 0.0],
+                'original' => ['width' => 600, 'height' => 400, 'size' => '600x400', 'aspect' => 1.5]
+            ],
+            'description' => !empty($description) ? $description : null,
+            'blurhash' => 'L6PZfHnd.Txu_N%M_Mx]URt7bIWA'
+        ];
+
+        Router::json($attachment);
+    }
+
+    /**
+     * Localiza el binario ffmpeg en el servidor si está disponible.
+     */
+    private static function findFfmpegBinary(): ?string {
+        if (!function_exists('exec')) {
+            return null;
+        }
+        $disabled = array_map('trim', explode(',', (string)ini_get('disable_functions')));
+        if (in_array('exec', $disabled, true)) {
+            return null;
+        }
+        foreach (['/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/bin/ffmpeg'] as $path) {
+            if (@is_executable($path)) {
+                return $path;
+            }
+        }
+        $out = [];
+        $code = 1;
+        @exec('command -v ffmpeg 2>/dev/null', $out, $code);
+        if ($code === 0 && !empty($out[0]) && @is_executable(trim($out[0]))) {
+            return trim($out[0]);
+        }
+        return null;
+    }
+
+    /**
+     * Convierte videos a MP4 (H.264 + AAC, faststart) para compatibilidad con iOS/macOS/Mona
+     * y genera una miniatura JPG real para preview_url.
+     */
+    private static function processUploadedVideo(string $targetFile, string $uploadsDir, string $mediaId, string $ext): array {
+        $filename = basename($targetFile);
+        $ffmpeg = self::findFfmpegBinary();
+        if (!$ffmpeg) {
+            return ['filePath' => $targetFile, 'filename' => $filename];
+        }
+
+        if ($ext !== 'mp4') {
+            $mp4Filename = 'media_' . $mediaId . '.mp4';
+            $mp4File = $uploadsDir . '/' . $mp4Filename;
+            $cmd = sprintf(
+                '%s -y -i %s -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 128k %s 2>/dev/null',
+                escapeshellcmd($ffmpeg),
+                escapeshellarg($targetFile),
+                escapeshellarg($mp4File)
+            );
+            $out = [];
+            $code = 1;
+            @exec($cmd, $out, $code);
+            if ($code === 0 && file_exists($mp4File) && filesize($mp4File) > 0) {
+                @unlink($targetFile);
+                $targetFile = $mp4File;
+                $filename = $mp4Filename;
+                self::log("uploadMedia: Video convertido a MP4 (H.264) '$filename'");
+            } elseif (file_exists($mp4File)) {
+                @unlink($mp4File);
+            }
+        }
+
+        $thumbFile = $uploadsDir . '/media_' . $mediaId . '_thumb.jpg';
+        foreach (['00:00:00.500', '00:00:00.000'] as $seek) {
+            $thumbCmd = sprintf(
+                '%s -y -ss %s -i %s -vframes 1 -q:v 3 %s 2>/dev/null',
+                escapeshellcmd($ffmpeg),
+                escapeshellarg($seek),
+                escapeshellarg($targetFile),
+                escapeshellarg($thumbFile)
+            );
+            $out = [];
+            $code = 1;
+            @exec($thumbCmd, $out, $code);
+            if ($code === 0 && file_exists($thumbFile) && filesize($thumbFile) > 0) {
+                break;
+            }
+        }
+        if (file_exists($thumbFile) && filesize($thumbFile) === 0) {
+            @unlink($thumbFile);
+        }
+
+        return ['filePath' => $targetFile, 'filename' => $filename];
+    }
+
+    /**
+     * Construye el objeto media_attachment para un archivo local en data/uploads/.
+     */
+    private static function buildLocalMediaAttachment(string $mId, string $uploadsDir, string $proto, string $domain, ?string $blurhash = 'L6PZfHnd.Txu_N%M_Mx]URt7bIWA'): ?array {
+        if ($mId === '') {
+            return null;
+        }
+        $matches = glob($uploadsDir . "/media_" . $mId . ".*");
+        $matches = array_filter($matches ?: [], function($f) {
+            return !in_array(strtolower(pathinfo($f, PATHINFO_EXTENSION)), ['txt', 'owner'], true);
+        });
+        $matches = array_values($matches);
+        if (empty($matches)) {
+            return null;
+        }
+
+        $filePath = $matches[0];
+        $filename = basename($filePath);
+        $fileUrl = "$proto://$domain/data/uploads/$filename";
+
+        $thumbPath = $uploadsDir . "/media_" . $mId . "_thumb.jpg";
+        $hasThumb = file_exists($thumbPath) && filesize($thumbPath) > 0;
+        $previewUrl = $hasThumb ? "$proto://$domain/data/uploads/" . basename($thumbPath) : $fileUrl;
+
+        $width = 600;
+        $height = 400;
+        $aspect = 1.5;
+        $sizeSource = $hasThumb ? $thumbPath : $filePath;
+        if ($size = @getimagesize($sizeSource)) {
+            $width = $size[0];
+            $height = $size[1];
+            $aspect = $height > 0 ? $width / $height : 1.0;
+        }
+
+        $descFile = $uploadsDir . "/media_" . $mId . ".txt";
+        $description = file_exists($descFile) ? trim((string)file_get_contents($descFile)) : null;
+        if ($description === '') {
+            $description = null;
+        }
+
+        return [
+            'id' => $mId,
+            'type' => self::detectMediaTypeFromUrl($fileUrl),
             'url' => $fileUrl,
-            'preview_url' => $fileUrl,
+            'preview_url' => $previewUrl,
             'remote_url' => null,
             'text_url' => $fileUrl,
             'meta' => [
@@ -7488,11 +7578,9 @@ HTML;
                     'aspect' => $aspect
                 ]
             ],
-            'description' => !empty($description) ? $description : null,
-            'blurhash' => 'L6PZfHnd.Txu_N%M_Mx]URt7bIWA'
+            'description' => $description,
+            'blurhash' => $blurhash
         ];
-
-        Router::json($attachment);
     }
 
     public static function updateMedia(array $params): void {
@@ -7535,32 +7623,17 @@ HTML;
 
         $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
         $domain = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $fileUrl = "$proto://$domain/data/uploads/$filename";
 
-        $width = 600;
-        $height = 400;
-        $aspect = 1.5;
-        if ($size = @getimagesize($filePath)) {
-            $width = $size[0];
-            $height = $size[1];
-            $aspect = $height > 0 ? $width / $height : 1.0;
-        }
-
-        $attachment = [
+        $attachment = self::buildLocalMediaAttachment($mediaId, $uploadsDir, $proto, $domain) ?? [
             'id' => $mediaId,
-            'type' => 'image',
-            'url' => $fileUrl,
-            'preview_url' => $fileUrl,
+            'type' => self::detectMediaTypeFromUrl("$proto://$domain/data/uploads/$filename"),
+            'url' => "$proto://$domain/data/uploads/$filename",
+            'preview_url' => "$proto://$domain/data/uploads/$filename",
             'remote_url' => null,
-            'text_url' => $fileUrl,
+            'text_url' => "$proto://$domain/data/uploads/$filename",
             'meta' => [
                 'focus' => ['x' => 0.0, 'y' => 0.0],
-                'original' => [
-                    'width' => $width,
-                    'height' => $height,
-                    'size' => "{$width}x{$height}",
-                    'aspect' => $aspect
-                ]
+                'original' => ['width' => 600, 'height' => 400, 'size' => '600x400', 'aspect' => 1.5]
             ],
             'description' => !empty($description) ? $description : null,
             'blurhash' => 'L6PZfHnd.Txu_N%M_Mx]URt7bIWA'
