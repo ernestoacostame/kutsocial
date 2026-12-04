@@ -1774,6 +1774,16 @@ button:hover {
     display: none;
 }
 
+@keyframes kpUploadPulse {
+    0% { opacity: 0.45; }
+    50% { opacity: 1; }
+    100% { opacity: 0.45; }
+}
+
+.kp-upload-indeterminate {
+    animation: kpUploadPulse 1.1s ease-in-out infinite;
+}
+
 .composer-context-bar {
     background: color-mix(in srgb, var(--primary) 5%, transparent);
     border-left: 3px solid var(--primary);

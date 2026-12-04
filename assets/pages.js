@@ -6271,71 +6271,120 @@ async function uploadFileDirectly(file) {
     const previewContainer = document.getElementById('composer-media-preview');
     if (!previewContainer) return;
     
+    const isVideo = file.type.startsWith('video/');
     const previewId = 'media-uploading-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
     const tempDiv = document.createElement('div');
     tempDiv.id = previewId;
     tempDiv.className = 'media-preview-item';
-    tempDiv.style = "display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px; padding: 6px; position: relative; margin-bottom: 8px; width: 100%; box-sizing: border-box;";
-    tempDiv.innerHTML = '<div style="font-size: 11px; color: var(--text-muted); padding: 5px;">Subiendo...</div>';
+    tempDiv.style = "display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 10px; position: relative; margin-bottom: 8px; width: 100%; box-sizing: border-box;";
+    tempDiv.innerHTML = `
+        <div style="width: 100%; display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted);">
+                <span class="kp-upload-label">${isVideo ? 'Subiendo video...' : 'Subiendo archivo...'}</span>
+                <span class="kp-upload-pct">0%</span>
+            </div>
+            <div style="width: 100%; height: 5px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden;">
+                <div class="kp-upload-bar" style="width: 0%; height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.15s ease;"></div>
+            </div>
+        </div>
+    `;
     previewContainer.appendChild(tempDiv);
 
     const formData = new FormData();
     formData.append('file', file);
 
     try {
-        const response = await fetch('/api/v1/media', {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${token}`
-            },
-            body: formData
+        const media = await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', '/api/v1/media', true);
+            xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+            const labelEl = tempDiv.querySelector('.kp-upload-label');
+            const pctEl = tempDiv.querySelector('.kp-upload-pct');
+            const barEl = tempDiv.querySelector('.kp-upload-bar');
+
+            xhr.upload.onprogress = (ev) => {
+                if (ev.lengthComputable && barEl && pctEl) {
+                    const pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
+                    barEl.style.width = pct + '%';
+                    pctEl.textContent = pct + '%';
+                    if (pct >= 100 && labelEl) {
+                        labelEl.textContent = isVideo ? 'Convirtiendo y optimizando video (MP4)...' : 'Procesando archivo...';
+                        pctEl.textContent = isVideo ? 'ffmpeg' : '100%';
+                        barEl.classList.add('kp-upload-indeterminate');
+                    }
+                }
+            };
+
+            xhr.upload.onload = () => {
+                if (labelEl && barEl && pctEl) {
+                    labelEl.textContent = isVideo ? 'Convirtiendo y optimizando video (MP4)...' : 'Procesando archivo...';
+                    pctEl.textContent = isVideo ? 'ffmpeg' : '100%';
+                    barEl.style.width = '100%';
+                    barEl.classList.add('kp-upload-indeterminate');
+                }
+            };
+
+            xhr.onload = () => {
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    try {
+                        resolve(JSON.parse(xhr.responseText));
+                    } catch (err) {
+                        reject(new Error('Respuesta JSON inválida'));
+                    }
+                } else {
+                    let msg = 'Error al subir archivo';
+                    try {
+                        const errJson = JSON.parse(xhr.responseText);
+                        if (errJson && errJson.error) msg = errJson.error;
+                    } catch (_) {}
+                    reject(new Error(msg));
+                }
+            };
+
+            xhr.onerror = () => reject(new Error('Error de conexión al subir archivo'));
+            xhr.send(formData);
         });
 
-        if (response.ok) {
-            const media = await response.json();
-            composerUploadedMediaIds.push(media.id);
-            
-            let previewHTML = '';
-            if (media.type === 'video') {
-                previewHTML = `
-                    <div style="width: 50px; height: 50px; border-radius: 6px; overflow: hidden; position: relative; flex-shrink: 0; background: #000;">
-                        <video src="${media.url}" muted style="width: 100%; height: 100%; object-fit: cover;"></video>
-                        <button class="remove-media-btn" style="position: absolute; top: -5px; right: -5px; background: var(--error); color: white; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; margin-top: 0; box-shadow: none;">✕</button>
-                    </div>
-                `;
-            } else if (media.type === 'audio') {
-                previewHTML = `
-                    <div style="width: 50px; height: 50px; border-radius: 6px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; position: relative; flex-shrink: 0;">
-                        <span class="material-icons-outlined" style="font-size: 24px; color: var(--text-muted);">audiotrack</span>
-                        <button class="remove-media-btn" style="position: absolute; top: -5px; right: -5px; background: var(--error); color: white; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; margin-top: 0; box-shadow: none;">✕</button>
-                    </div>
-                `;
-            } else {
-                previewHTML = `
-                    <div style="width: 50px; height: 50px; border-radius: 6px; background-image: url(${media.url}); background-size: cover; background-position: center; position: relative; flex-shrink: 0;">
-                        <button class="remove-media-btn" style="position: absolute; top: -5px; right: -5px; background: var(--error); color: white; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; margin-top: 0; box-shadow: none;">✕</button>
-                    </div>
-                `;
-            }
-
-            tempDiv.innerHTML = `
-                ${previewHTML}
-                <input type="text" placeholder="Texto alternativo (Alt)..." style="flex-grow: 1; font-size: 12px; padding: 6px 10px; height: 32px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: white; border-radius: 6px; margin: 0; min-width: 0;" oninput="updateMediaAltText('${media.id}', this.value)">
+        composerUploadedMediaIds.push(media.id);
+        
+        let previewHTML = '';
+        if (media.type === 'video') {
+            previewHTML = `
+                <div style="width: 50px; height: 50px; border-radius: 6px; overflow: hidden; position: relative; flex-shrink: 0; background: #000;">
+                    <video src="${media.url}" poster="${media.preview_url && media.preview_url !== media.url ? media.preview_url : ''}" muted style="width: 100%; height: 100%; object-fit: cover;"></video>
+                    <button class="remove-media-btn" style="position: absolute; top: -5px; right: -5px; background: var(--error); color: white; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; margin-top: 0; box-shadow: none;">✕</button>
+                </div>
             `;
-            
-            const removeBtn = tempDiv.querySelector('.remove-media-btn');
-            removeBtn.onclick = (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                removeComposerMedia(media.id, previewId);
-            };
+        } else if (media.type === 'audio') {
+            previewHTML = `
+                <div style="width: 50px; height: 50px; border-radius: 6px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; position: relative; flex-shrink: 0;">
+                    <span class="material-icons-outlined" style="font-size: 24px; color: var(--text-muted);">audiotrack</span>
+                    <button class="remove-media-btn" style="position: absolute; top: -5px; right: -5px; background: var(--error); color: white; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; margin-top: 0; box-shadow: none;">✕</button>
+                </div>
+            `;
         } else {
-            tempDiv.remove();
-            alert('Error al subir imagen: ' + file.name);
+            previewHTML = `
+                <div style="width: 50px; height: 50px; border-radius: 6px; background-image: url(${media.url}); background-size: cover; background-position: center; position: relative; flex-shrink: 0;">
+                    <button class="remove-media-btn" style="position: absolute; top: -5px; right: -5px; background: var(--error); color: white; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; margin-top: 0; box-shadow: none;">✕</button>
+                </div>
+            `;
         }
+
+        tempDiv.innerHTML = `
+            ${previewHTML}
+            <input type="text" placeholder="Texto alternativo (Alt)..." style="flex-grow: 1; font-size: 12px; padding: 6px 10px; height: 32px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: white; border-radius: 6px; margin: 0; min-width: 0;" oninput="updateMediaAltText('${media.id}', this.value)">
+        `;
+        
+        const removeBtn = tempDiv.querySelector('.remove-media-btn');
+        removeBtn.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            removeComposerMedia(media.id, previewId);
+        };
     } catch (e) {
         tempDiv.remove();
-        alert('Error de conexión al subir imagen: ' + file.name);
+        alert((e && e.message ? e.message : 'Error al subir archivo') + ': ' + file.name);
     }
 }
 
