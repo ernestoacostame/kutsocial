@@ -1,5 +1,5 @@
 {
-  "version": "2.1.85",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.85/kutsocial-v2.1.85.zip",
-  "changelog": "Show upload progress bar and ffmpeg video conversion status"
+  "version": "2.1.86",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.86/kutsocial-v2.1.86.zip",
+  "changelog": "Ensure even video dimensions for libx264 and log ffmpeg errors"
 }
