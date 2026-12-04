@@ -1,5 +1,5 @@
 {
-  "version": "2.1.83",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.83/kutsocial-v2.1.83.zip",
-  "changelog": "Mastodon-style mobile composer layout and full-width floating sheet"
+  "version": "2.1.84",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.84/kutsocial-v2.1.84.zip",
+  "changelog": "Transcode uploaded videos to H.264 MP4 and generate JPG thumbnails via ffmpeg"
 }
