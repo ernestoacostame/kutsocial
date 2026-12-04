@@ -7474,6 +7474,7 @@ HTML;
         $filename = basename($targetFile);
         $ffmpeg = self::findFfmpegBinary();
         if (!$ffmpeg) {
+            self::log("uploadMedia: ffmpeg no encontrado o exec() deshabilitado; se conserva '$filename'");
             return ['filePath' => $targetFile, 'filename' => $filename];
         }
 
@@ -7481,7 +7482,7 @@ HTML;
             $mp4Filename = 'media_' . $mediaId . '.mp4';
             $mp4File = $uploadsDir . '/' . $mp4Filename;
             $cmd = sprintf(
-                '%s -y -i %s -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 128k %s 2>/dev/null',
+                '%s -y -i %s -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 128k %s 2>&1',
                 escapeshellcmd($ffmpeg),
                 escapeshellarg($targetFile),
                 escapeshellarg($mp4File)
@@ -7494,8 +7495,11 @@ HTML;
                 $targetFile = $mp4File;
                 $filename = $mp4Filename;
                 self::log("uploadMedia: Video convertido a MP4 (H.264) '$filename'");
-            } elseif (file_exists($mp4File)) {
-                @unlink($mp4File);
+            } else {
+                self::log("uploadMedia: Error convirtiendo video con ffmpeg (code=$code): " . implode(' | ', array_slice($out, -4)));
+                if (file_exists($mp4File)) {
+                    @unlink($mp4File);
+                }
             }
         }
 
