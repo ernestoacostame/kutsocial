@@ -177,6 +177,7 @@
             <button type="button" class="explore-tab-btn" data-explore-tab="people" onclick="window.switchExploreTab('people')"><?= __('explore_people', 'People') ?></button>
             <button type="button" class="explore-tab-btn" data-explore-tab="news" onclick="window.switchExploreTab('news')"><?= __('explore_news', 'News') ?></button>
         </div>
+        <div id="explore-lang-bar" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--border-color);font-size:12px;"></div>
     </div>
     <div id="explore-content-container" class="explore-content">
         <div style="text-align:center; padding: 30px; color: var(--text-muted);"><?= __('loading', 'Loading...') ?></div>
@@ -212,10 +213,131 @@
         window.location.href = base + '/search-results?q=' + encodeURIComponent(q);
     };
 
+    var exploreState = { offset: 0, loading: false, hasMore: true, observer: null };
+
+    function getSavedLangs() {
+        var saved = ['es', 'en'];
+        try {
+            var raw = localStorage.getItem('kutsocial_explore_languages');
+            if (raw) {
+                var parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) saved = parsed;
+            }
+        } catch (e) {}
+        return saved;
+    }
+
+    function renderLangBar() {
+        var bar = document.getElementById('explore-lang-bar');
+        if (!bar) return;
+        var active = getSavedLangs();
+        var options = [
+            { code: 'es', label: '🇪🇸 Español' },
+            { code: 'en', label: '🇺🇸 English' },
+            { code: 'fr', label: '🇫🇷 Français' },
+            { code: 'pt', label: '🇵🇹 Português' },
+            { code: 'de', label: '🇩🇪 Deutsch' },
+            { code: 'all', label: '🌐 <?= addslashes(__('all', 'Todos')) ?>' }
+        ];
+        bar.innerHTML = '<span style="color:var(--text-muted);margin-right:4px;"><?= addslashes(__('language', 'Idioma')) ?>:</span>' + options.map(function (o) {
+            var isOn = active.indexOf(o.code) !== -1;
+            var bg = isOn ? 'var(--primary)' : 'var(--surface-hover, rgba(255,255,255,0.06))';
+            var fg = isOn ? '#fff' : 'var(--text-color)';
+            return '<button type="button" data-exp-lang="' + o.code + '" style="border:1px solid var(--border-color);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;background:' + bg + ';color:' + fg + ';">' + o.label + '</button>';
+        }).join('');
+        bar.querySelectorAll('[data-exp-lang]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var code = btn.getAttribute('data-exp-lang');
+                var next;
+                if (code === 'all') {
+                    next = ['all'];
+                } else {
+                    var cur = getSavedLangs().filter(function (c) { return c !== 'all'; });
+                    var idx = cur.indexOf(code);
+                    if (idx !== -1) cur.splice(idx, 1); else cur.push(code);
+                    next = cur.length > 0 ? cur : [code];
+                }
+                localStorage.setItem('kutsocial_explore_languages', JSON.stringify(next));
+                renderLangBar();
+                window.switchExploreTab('posts');
+            });
+        });
+    }
+
+    async function loadExplorePosts(append, headers, container) {
+        if (exploreState.loading) return;
+        exploreState.loading = true;
+        if (!append) {
+            exploreState.offset = 0;
+            exploreState.hasMore = true;
+            if (exploreState.observer) { exploreState.observer.disconnect(); exploreState.observer = null; }
+        }
+        var oldBtn = document.getElementById('explore-load-more-wrap');
+        if (oldBtn) oldBtn.remove();
+
+        var savedLangs = getSavedLangs();
+        var res = await fetch('/api/v1/trends/statuses?limit=20&offset=' + exploreState.offset + '&langs=' + encodeURIComponent(savedLangs.join(',')), { headers: headers });
+        var items = await res.json();
+        if (!append) container.innerHTML = '';
+
+        if (!Array.isArray(items) || items.length === 0) {
+            exploreState.hasMore = false;
+            exploreState.loading = false;
+            if (!append) {
+                container.innerHTML = '<div style="text-align:center; padding: 30px; color: var(--text-muted);"><?= addslashes(__('explore_no_posts', 'No trending posts yet.')) ?></div>';
+            }
+            return;
+        }
+
+        items.forEach(function (st) {
+            if (typeof createThreadTootElement === 'function') {
+                container.appendChild(createThreadTootElement(st, false));
+            } else {
+                var div = document.createElement('div');
+                div.className = 'toot-card';
+                div.style.cssText = 'padding:16px 20px; border-bottom:1px solid var(--border-color);';
+                div.innerHTML = '<div style="font-weight:700; margin-bottom:6px;">' + esc(st.account?.display_name || st.account?.username) + ' <span style="font-weight:400; color:var(--text-muted); font-size:12.5px;">@' + esc(st.account?.acct || st.account?.username || '') + '</span></div><div class="toot-content">' + (st.content || '') + '</div>';
+                container.appendChild(div);
+            }
+        });
+
+        exploreState.offset += items.length;
+        exploreState.hasMore = items.length >= 20;
+        exploreState.loading = false;
+
+        if (exploreState.hasMore) {
+            var wrap = document.createElement('div');
+            wrap.id = 'explore-load-more-wrap';
+            wrap.style.cssText = 'text-align:center; padding:18px;';
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-secondary';
+            btn.textContent = '<?= addslashes(__('load_more', 'Cargar más')) ?>';
+            btn.style.cssText = 'padding:8px 20px; border-radius:999px; cursor:pointer;';
+            btn.onclick = function () { loadExplorePosts(true, headers, container); };
+            wrap.appendChild(btn);
+            container.appendChild(wrap);
+
+            if ('IntersectionObserver' in window) {
+                if (exploreState.observer) exploreState.observer.disconnect();
+                exploreState.observer = new IntersectionObserver(function (entries) {
+                    if (entries[0] && entries[0].isIntersecting && exploreState.hasMore && !exploreState.loading) {
+                        loadExplorePosts(true, headers, container);
+                    }
+                }, { rootMargin: '200px' });
+                exploreState.observer.observe(wrap);
+            }
+        }
+    }
+
+    renderLangBar();
+
     window.switchExploreTab = async function (tab) {
         document.querySelectorAll('#tab-explore .explore-tab-btn').forEach(function (b) {
             b.classList.toggle('active', b.dataset.exploreTab === tab);
         });
+        var langBar = document.getElementById('explore-lang-bar');
+        if (langBar) langBar.style.display = (tab === 'posts') ? 'flex' : 'none';
         var container = document.getElementById('explore-content-container');
         if (!container) return;
         container.innerHTML = '<div style="text-align:center; padding: 30px; color: var(--text-muted);"><?= __('loading', 'Loading...') ?></div>';
@@ -225,32 +347,7 @@
 
         try {
             if (tab === 'posts') {
-                var savedLangs = ['es', 'en'];
-                try {
-                    var rawLangs = localStorage.getItem('kutsocial_explore_languages');
-                    if (rawLangs) {
-                        var parsedLangs = JSON.parse(rawLangs);
-                        if (Array.isArray(parsedLangs) && parsedLangs.length > 0) savedLangs = parsedLangs;
-                    }
-                } catch (e) {}
-                var res = await fetch('/api/v1/trends/statuses?limit=20&langs=' + encodeURIComponent(savedLangs.join(',')), { headers: headers });
-                var items = await res.json();
-                container.innerHTML = '';
-                if (!Array.isArray(items) || items.length === 0) {
-                    container.innerHTML = '<div style="text-align:center; padding: 30px; color: var(--text-muted);"><?= addslashes(__('explore_no_posts', 'No trending posts yet.')) ?></div>';
-                    return;
-                }
-                items.forEach(function (st) {
-                    if (typeof createThreadTootElement === 'function') {
-                        container.appendChild(createThreadTootElement(st, false));
-                    } else {
-                        var div = document.createElement('div');
-                        div.className = 'toot-card';
-                        div.style.cssText = 'padding:16px 20px; border-bottom:1px solid var(--border-color);';
-                        div.innerHTML = '<div style="font-weight:700; margin-bottom:6px;">' + esc(st.account?.display_name || st.account?.username) + ' <span style="font-weight:400; color:var(--text-muted); font-size:12.5px;">@' + esc(st.account?.acct || st.account?.username || '') + '</span></div><div class="toot-content">' + (st.content || '') + '</div>';
-                        container.appendChild(div);
-                    }
-                });
+                await loadExplorePosts(false, headers, container);
             } else if (tab === 'hashtags') {
                 var resT = await fetch('/api/v1/trends/tags?limit=20', { headers: headers });
                 var tags = await resT.json();

@@ -10191,6 +10191,7 @@ HTML;
         $account = self::getAuthenticatedAccount();
         $viewerId = $account ? (int)$account['id'] : null;
         $limit = isset($_GET['limit']) && is_numeric($_GET['limit']) ? min(40, max(1, (int)$_GET['limit'])) : 20;
+        $offset = isset($_GET['offset']) && is_numeric($_GET['offset']) ? max(0, (int)$_GET['offset']) : 0;
 
         // Idiomas permitidos: parámetro ?langs=es,en (por defecto es,en; 'all' desactiva el filtro)
         $rawLangs = isset($_GET['langs']) ? trim((string)$_GET['langs']) : '';
@@ -10343,7 +10344,7 @@ HTML;
             return strtotime((string)($b['created_at'] ?? '0')) <=> strtotime((string)($a['created_at'] ?? '0'));
         });
 
-        Router::json(array_slice($combined, 0, $limit));
+        Router::json(array_slice($combined, $offset, $limit));
     }
 
     /**

@@ -9158,6 +9158,10 @@ function openComposerWithMention(prefix, visibility) {
 }
 
 let activeExploreTab = 'posts';
+let explorePostsOffset = 0;
+let explorePostsLoading = false;
+let explorePostsHasMore = true;
+let explorePostsObserver = null;
 
 function getExploreLanguages() {
     try {
@@ -9168,6 +9172,106 @@ function getExploreLanguages() {
         }
     } catch (e) {}
     return ['es', 'en'];
+}
+
+function renderExploreLangBar() {
+    let bar = document.getElementById('explore-lang-bar');
+    if (!bar) {
+        const tabs = document.querySelector('#tab-explore .explore-tabs');
+        if (!tabs || !tabs.parentElement) return;
+        bar = document.createElement('div');
+        bar.id = 'explore-lang-bar';
+        bar.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--border-color);font-size:12px;';
+        tabs.parentElement.appendChild(bar);
+    }
+    bar.style.display = activeExploreTab === 'posts' ? 'flex' : 'none';
+    const active = getExploreLanguages();
+    const options = [
+        { code: 'es', label: '🇪🇸 Español' },
+        { code: 'en', label: '🇺🇸 English' },
+        { code: 'fr', label: '🇫🇷 Français' },
+        { code: 'pt', label: '🇵🇹 Português' },
+        { code: 'de', label: '🇩🇪 Deutsch' },
+        { code: 'all', label: '🌐 ' + __('all', 'Todos') }
+    ];
+    bar.innerHTML = `<span style="color:var(--text-muted);margin-right:4px;">${__('language', 'Idioma')}:</span>` + options.map(o => {
+        const isOn = active.includes(o.code);
+        const bg = isOn ? 'var(--primary)' : 'var(--surface-hover, rgba(255,255,255,0.06))';
+        const fg = isOn ? '#fff' : 'var(--text-color)';
+        return `<button type="button" data-exp-lang="${o.code}" style="border:1px solid var(--border-color);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;background:${bg};color:${fg};">${o.label}</button>`;
+    }).join('');
+    bar.querySelectorAll('[data-exp-lang]').forEach(btn => {
+        btn.onclick = () => {
+            const code = btn.getAttribute('data-exp-lang');
+            let next;
+            if (code === 'all') {
+                next = ['all'];
+            } else {
+                const cur = getExploreLanguages().filter(c => c !== 'all');
+                const idx = cur.indexOf(code);
+                if (idx !== -1) cur.splice(idx, 1); else cur.push(code);
+                next = cur.length > 0 ? cur : [code];
+            }
+            localStorage.setItem('kutsocial_explore_languages', JSON.stringify(next));
+            renderExploreLangBar();
+            switchExploreTab('posts');
+        };
+    });
+}
+
+async function loadExplorePostsPage(append, headers, container) {
+    if (explorePostsLoading) return;
+    explorePostsLoading = true;
+    if (!append) {
+        explorePostsOffset = 0;
+        explorePostsHasMore = true;
+        if (explorePostsObserver) { explorePostsObserver.disconnect(); explorePostsObserver = null; }
+    }
+    const oldBtn = document.getElementById('explore-load-more-wrap');
+    if (oldBtn) oldBtn.remove();
+
+    const langsParam = encodeURIComponent(getExploreLanguages().join(','));
+    const res = await fetch(`/api/v1/trends/statuses?limit=20&offset=${explorePostsOffset}&langs=${langsParam}`, { headers });
+    const items = await res.json();
+    if (!append) container.innerHTML = '';
+
+    if (!Array.isArray(items) || items.length === 0) {
+        explorePostsHasMore = false;
+        explorePostsLoading = false;
+        if (!append) {
+            container.innerHTML = `<div style="text-align:center; padding: 30px; color: var(--text-muted);">${__('explore_no_posts', 'No hay publicaciones en tendencia aún.')}</div>`;
+        }
+        return;
+    }
+
+    items.forEach(st => container.appendChild(createThreadTootElement(st, false)));
+    explorePostsOffset += items.length;
+    explorePostsHasMore = items.length >= 20;
+    explorePostsLoading = false;
+
+    if (explorePostsHasMore) {
+        const wrap = document.createElement('div');
+        wrap.id = 'explore-load-more-wrap';
+        wrap.style.cssText = 'text-align:center; padding:18px;';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-secondary';
+        btn.textContent = __('load_more', 'Cargar más');
+        btn.style.cssText = 'padding:8px 20px; border-radius:999px; cursor:pointer;';
+        btn.onclick = () => loadExplorePostsPage(true, headers, container);
+        wrap.appendChild(btn);
+        container.appendChild(wrap);
+
+        if ('IntersectionObserver' in window) {
+            if (explorePostsObserver) explorePostsObserver.disconnect();
+            explorePostsObserver = new IntersectionObserver((entries) => {
+                if (entries[0] && entries[0].isIntersecting && explorePostsHasMore && !explorePostsLoading) {
+                    loadExplorePostsPage(true, headers, container);
+                }
+            }, { rootMargin: '200px' });
+            explorePostsObserver.observe(wrap);
+        }
+    }
 }
 
 function initExplorePage() {
@@ -9193,6 +9297,7 @@ function renderExploreSparkline(history) {
 
 async function switchExploreTab(tab) {
     activeExploreTab = tab;
+    renderExploreLangBar();
     document.querySelectorAll('.explore-tab-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.exploreTab === tab);
     });
@@ -9204,15 +9309,7 @@ async function switchExploreTab(tab) {
 
     try {
         if (tab === 'posts') {
-            const langsParam = encodeURIComponent(getExploreLanguages().join(','));
-            const res = await fetch(`/api/v1/trends/statuses?limit=20&langs=${langsParam}`, { headers });
-            const items = await res.json();
-            container.innerHTML = '';
-            if (!Array.isArray(items) || items.length === 0) {
-                container.innerHTML = `<div style="text-align:center; padding: 30px; color: var(--text-muted);">${__('explore_no_posts', 'No hay publicaciones en tendencia aún.')}</div>`;
-                return;
-            }
-            items.forEach(st => container.appendChild(createThreadTootElement(st, false)));
+            await loadExplorePostsPage(false, headers, container);
         } else if (tab === 'hashtags') {
             const res = await fetch('/api/v1/trends/tags?limit=20', { headers });
             const tags = await res.json();
