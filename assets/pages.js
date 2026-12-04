@@ -9187,18 +9187,18 @@ function renderExploreLangBar() {
     bar.style.display = activeExploreTab === 'posts' ? 'flex' : 'none';
     const active = getExploreLanguages();
     const options = [
-        { code: 'es', label: '🇪🇸 Español' },
-        { code: 'en', label: '🇺🇸 English' },
-        { code: 'fr', label: '🇫🇷 Français' },
-        { code: 'pt', label: '🇵🇹 Português' },
-        { code: 'de', label: '🇩🇪 Deutsch' },
-        { code: 'all', label: '🌐 ' + __('all', 'Todos') }
+        { code: 'es', flag: '🇪🇸', title: 'Español' },
+        { code: 'en', flag: '🇺🇸', title: 'English' },
+        { code: 'fr', flag: '🇫🇷', title: 'Français' },
+        { code: 'pt', flag: '🇵🇹', title: 'Português' },
+        { code: 'de', flag: '🇩🇪', title: 'Deutsch' },
+        { code: 'all', flag: '🌐', title: __('all', 'Todos') }
     ];
-    bar.innerHTML = `<span style="color:var(--text-muted);margin-right:4px;">${__('language', 'Idioma')}:</span>` + options.map(o => {
+    bar.innerHTML = `<span style="color:var(--text-muted);margin-right:4px;font-size:12px;">${__('language', 'Idioma')}:</span>` + options.map(o => {
         const isOn = active.includes(o.code);
         const bg = isOn ? 'var(--primary)' : 'var(--surface-hover, rgba(255,255,255,0.06))';
-        const fg = isOn ? '#fff' : 'var(--text-color)';
-        return `<button type="button" data-exp-lang="${o.code}" style="border:1px solid var(--border-color);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;background:${bg};color:${fg};">${o.label}</button>`;
+        const bd = isOn ? 'var(--primary)' : 'var(--border-color)';
+        return `<button type="button" data-exp-lang="${o.code}" title="${o.title}" aria-label="${o.title}" style="width:auto !important;min-width:0;margin:0 !important;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;border:1px solid ${bd};border-radius:999px;padding:4px 10px;font-size:15px;line-height:1.2;cursor:pointer;background:${bg};box-shadow:none !important;transition:transform 0.12s ease;">${o.flag}</button>`;
     }).join('');
     bar.querySelectorAll('[data-exp-lang]').forEach(btn => {
         btn.onclick = () => {
@@ -9257,7 +9257,7 @@ async function loadExplorePostsPage(append, headers, container) {
         btn.type = 'button';
         btn.className = 'btn-secondary';
         btn.textContent = __('load_more', 'Cargar más');
-        btn.style.cssText = 'padding:8px 20px; border-radius:999px; cursor:pointer;';
+        btn.style.cssText = 'width:auto !important;margin:0 auto !important;padding:8px 22px;border-radius:999px;cursor:pointer;';
         btn.onclick = () => loadExplorePostsPage(true, headers, container);
         wrap.appendChild(btn);
         container.appendChild(wrap);
