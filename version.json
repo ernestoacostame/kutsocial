@@ -1,5 +1,5 @@
 {
-  "version": "2.1.89",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.89/kutsocial-v2.1.89.zip",
-  "changelog": "Fix Edited/close button width and resolve remote @username mentions"
+  "version": "2.1.90",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.90/kutsocial-v2.1.90.zip",
+  "changelog": "Minimalist collapsed inline composer that floats and expands on click"
 }
