@@ -218,14 +218,24 @@ window.addEventListener('DOMContentLoaded', () => {
             }
         };
 
-        dragTarget.addEventListener('dragenter', (e) => {
+        // Evitar que el navegador abra archivos arrastrados fuera del área del editor
+        window.addEventListener('dragover', (e) => {
             const types = e.dataTransfer ? Array.from(e.dataTransfer.types || []) : [];
             if (types.includes('Files')) {
-                ensureFloatingForMedia();
+                e.preventDefault();
             }
         });
+        window.addEventListener('drop', (e) => {
+            const types = e.dataTransfer ? Array.from(e.dataTransfer.types || []) : [];
+            if (types.includes('Files')) {
+                e.preventDefault();
+            }
+        });
+
+        // No mover la tarjeta en dragenter para que no se escape de debajo del cursor antes de soltar
         dragTarget.addEventListener('dragover', (e) => {
             e.preventDefault();
+            e.stopPropagation();
             dragTarget.style.borderColor = 'var(--primary)';
         });
         dragTarget.addEventListener('dragleave', () => {
@@ -233,8 +243,9 @@ window.addEventListener('DOMContentLoaded', () => {
         });
         dragTarget.addEventListener('drop', (e) => {
             e.preventDefault();
+            e.stopPropagation();
             dragTarget.style.borderColor = '';
-            const files = e.dataTransfer.files;
+            const files = e.dataTransfer ? e.dataTransfer.files : null;
             if (files && files.length > 0) {
                 ensureFloatingForMedia();
                 for (let i = 0; i < files.length; i++) {
