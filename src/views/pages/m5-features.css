@@ -160,10 +160,14 @@
     position: relative;
 }
 
+#tab-feed > .composer-card.m5-drag-active:not(.m5-floating):not(.zen-mode) {
+    min-height: 102px !important;
+}
+
 .m5-drop-overlay {
     display: none;
     position: absolute;
-    inset: 4px;
+    inset: 6px;
     z-index: 30;
     pointer-events: none;
     border: 2px dashed var(--primary);
@@ -174,8 +178,8 @@
     align-items: center;
     justify-content: center;
     flex-direction: column;
-    gap: 4px;
-    padding: 10px 16px;
+    gap: 5px;
+    padding: 14px 16px;
     text-align: center;
 }
 

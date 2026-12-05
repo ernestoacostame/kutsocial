@@ -254,17 +254,20 @@ window.addEventListener('DOMContentLoaded', () => {
             if (!types.includes('Files')) return;
             e.preventDefault();
             e.stopPropagation();
+            if (composerCard) composerCard.classList.add('m5-drag-active');
             const ov = getDropOverlay();
             if (ov) ov.classList.add('show');
         });
         dragTarget.addEventListener('dragleave', (e) => {
             if (e.relatedTarget && dragTarget.contains(e.relatedTarget)) return;
+            if (composerCard) composerCard.classList.remove('m5-drag-active');
             const ov = composerCard ? composerCard.querySelector('.m5-drop-overlay') : null;
             if (ov) ov.classList.remove('show');
         });
         dragTarget.addEventListener('drop', (e) => {
             e.preventDefault();
             e.stopPropagation();
+            if (composerCard) composerCard.classList.remove('m5-drag-active');
             const ov = composerCard ? composerCard.querySelector('.m5-drop-overlay') : null;
             if (ov) ov.classList.remove('show');
             const files = e.dataTransfer ? e.dataTransfer.files : null;
