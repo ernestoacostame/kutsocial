@@ -1,5 +1,5 @@
 {
-  "version": "2.1.90",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.90/kutsocial-v2.1.90.zip",
-  "changelog": "Minimalist collapsed inline composer that floats and expands on click"
+  "version": "2.1.91",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.91/kutsocial-v2.1.91.zip",
+  "changelog": "Open floating composer when dragging, dropping, or pasting media"
 }
