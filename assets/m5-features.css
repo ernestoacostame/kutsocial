@@ -156,6 +156,49 @@
     cursor: text;
 }
 
+.composer-card {
+    position: relative;
+}
+
+.m5-drop-overlay {
+    display: none;
+    position: absolute;
+    inset: 4px;
+    z-index: 30;
+    pointer-events: none;
+    border: 2px dashed var(--primary);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--primary) 12%, var(--surface-elevated, var(--bg-color, #16161d)));
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 16px;
+    text-align: center;
+}
+
+.m5-drop-overlay.show {
+    display: flex;
+}
+
+.m5-drop-overlay .material-icons-outlined {
+    font-size: 24px;
+    color: var(--primary);
+}
+
+.m5-drop-overlay-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-color);
+}
+
+.m5-drop-overlay-sub {
+    font-size: 11.5px;
+    color: var(--text-muted);
+}
+
 /* Modal composer anchored bottom-center on desktop, bottom-sheet on mobile */
 #modal-composer.m5-floating-composer {
     align-items: flex-end;

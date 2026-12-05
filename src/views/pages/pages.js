@@ -232,19 +232,41 @@ window.addEventListener('DOMContentLoaded', () => {
             }
         });
 
+        const getDropOverlay = () => {
+            if (!composerCard) return null;
+            let ov = composerCard.querySelector('.m5-drop-overlay');
+            if (!ov) {
+                ov = document.createElement('div');
+                ov.className = 'm5-drop-overlay';
+                ov.innerHTML = `
+                    <span class="material-icons-outlined">cloud_upload</span>
+                    <div class="m5-drop-overlay-title">${__('composer_drop_title', 'Suelta aquí para añadir imagen, video o audio')}</div>
+                    <div class="m5-drop-overlay-sub">${__('composer_drop_sub', 'Formatos: JPG, PNG, WebP, GIF, MP4, WebM, MOV, MP3')}</div>
+                `;
+                composerCard.appendChild(ov);
+            }
+            return ov;
+        };
+
         // No mover la tarjeta en dragenter para que no se escape de debajo del cursor antes de soltar
         dragTarget.addEventListener('dragover', (e) => {
+            const types = e.dataTransfer ? Array.from(e.dataTransfer.types || []) : [];
+            if (!types.includes('Files')) return;
             e.preventDefault();
             e.stopPropagation();
-            dragTarget.style.borderColor = 'var(--primary)';
+            const ov = getDropOverlay();
+            if (ov) ov.classList.add('show');
         });
-        dragTarget.addEventListener('dragleave', () => {
-            dragTarget.style.borderColor = '';
+        dragTarget.addEventListener('dragleave', (e) => {
+            if (e.relatedTarget && dragTarget.contains(e.relatedTarget)) return;
+            const ov = composerCard ? composerCard.querySelector('.m5-drop-overlay') : null;
+            if (ov) ov.classList.remove('show');
         });
         dragTarget.addEventListener('drop', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            dragTarget.style.borderColor = '';
+            const ov = composerCard ? composerCard.querySelector('.m5-drop-overlay') : null;
+            if (ov) ov.classList.remove('show');
             const files = e.dataTransfer ? e.dataTransfer.files : null;
             if (files && files.length > 0) {
                 ensureFloatingForMedia();
