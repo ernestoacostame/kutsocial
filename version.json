@@ -1,5 +1,5 @@
 {
-  "version": "2.1.91",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.91/kutsocial-v2.1.91.zip",
-  "changelog": "Open floating composer when dragging, dropping, or pasting media"
+  "version": "2.1.92",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.92/kutsocial-v2.1.92.zip",
+  "changelog": "Prevent browser file drop navigation and expand floating composer on drop"
 }
