@@ -1,5 +1,5 @@
 {
-  "version": "2.1.92",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.92/kutsocial-v2.1.92.zip",
-  "changelog": "Prevent browser file drop navigation and expand floating composer on drop"
+  "version": "2.1.93",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.93/kutsocial-v2.1.93.zip",
+  "changelog": "Show dashed dropzone overlay when dragging files over composer"
 }
