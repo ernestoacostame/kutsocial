@@ -1,5 +1,5 @@
 {
-  "version": "2.1.88",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.88/kutsocial-v2.1.88.zip",
-  "changelog": "Render compact inline flag chips in Explore language bar"
+  "version": "2.1.89",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.89/kutsocial-v2.1.89.zip",
+  "changelog": "Fix Edited/close button width and resolve remote @username mentions"
 }
