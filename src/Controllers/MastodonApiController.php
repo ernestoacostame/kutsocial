@@ -4573,21 +4573,14 @@ HTML;
                 $mDomain = null;
             }
             
-            $mAcc = null;
-            if ($mDomain === null) {
-                $stmtM = $db->prepare("SELECT * FROM accounts WHERE username = ? AND domain IS NULL LIMIT 1");
-                $stmtM->execute([$mUsername]);
-                $mAcc = $stmtM->fetch();
-            } else {
-                $stmtM = $db->prepare("SELECT * FROM accounts WHERE username = ? AND domain = ? LIMIT 1");
-                $stmtM->execute([$mUsername, $mDomain]);
-                $mAcc = $stmtM->fetch();
-            }
+            $mAcc = self::resolveMentionAccount($db, $mUsername, $mDomain);
             
             if ($mAcc) {
-                $mActorUrl = $mAcc['domain'] 
-                    ? "https://{$mAcc['domain']}/users/{$mAcc['username']}"
-                    : "$proto://$domain/users/{$mAcc['username']}";
+                $mActorUrl = !empty($mAcc['url'])
+                    ? (string)$mAcc['url']
+                    : ($mAcc['domain']
+                        ? "https://{$mAcc['domain']}/users/{$mAcc['username']}"
+                        : "$proto://$domain/users/{$mAcc['username']}");
                 
                 return '<span class="h-card"><a href="' . htmlspecialchars($mActorUrl) . '" class="u-url mention">@<span>' . htmlspecialchars($mUsername) . '</span></a></span>';
             }
@@ -5836,20 +5829,13 @@ HTML;
             $username = $lookup['username'];
             $domainVal = $lookup['domain'];
             
-            $stmt = null;
-            if ($domainVal === null) {
-                $stmt = $db->prepare("SELECT id, username, domain FROM accounts WHERE username = ? AND domain IS NULL LIMIT 1");
-                $stmt->execute([$username]);
-            } else {
-                $stmt = $db->prepare("SELECT id, username, domain FROM accounts WHERE username = ? AND domain = ? LIMIT 1");
-                $stmt->execute([$username, $domainVal]);
-            }
-            
-            $acc = $stmt->fetch();
+            $acc = self::resolveMentionAccount($db, $username, $domainVal);
             if ($acc) {
-                $mActorUrl = $acc['domain'] 
-                    ? "https://{$acc['domain']}/users/{$acc['username']}"
-                    : "$proto://$domain/users/{$acc['username']}";
+                $mActorUrl = !empty($acc['url'])
+                    ? (string)$acc['url']
+                    : ($acc['domain']
+                        ? "https://{$acc['domain']}/users/{$acc['username']}"
+                        : "$proto://$domain/users/{$acc['username']}");
                 
                 $mentionAcct = $acc['domain']
                     ? "{$acc['username']}@{$acc['domain']}"
@@ -5874,6 +5860,31 @@ HTML;
         }
         
         return $mentions;
+    }
+
+    /**
+     * Resuelve una cuenta mencionada por username y dominio opcional.
+     * Si no se indica dominio y no existe localmente, busca la cuenta remota conocida en accounts.
+     */
+    private static function resolveMentionAccount(\PDO $db, string $username, ?string $domain): ?array {
+        if ($domain !== null && $domain !== '') {
+            $stmt = $db->prepare("SELECT id, username, domain, url FROM accounts WHERE LOWER(username) = LOWER(?) AND LOWER(domain) = LOWER(?) LIMIT 1");
+            $stmt->execute([$username, $domain]);
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            return $row ?: null;
+        }
+
+        $stmtLocal = $db->prepare("SELECT id, username, domain, url FROM accounts WHERE LOWER(username) = LOWER(?) AND domain IS NULL LIMIT 1");
+        $stmtLocal->execute([$username]);
+        $local = $stmtLocal->fetch(\PDO::FETCH_ASSOC);
+        if ($local) {
+            return $local;
+        }
+
+        $stmtRemote = $db->prepare("SELECT id, username, domain, url FROM accounts WHERE LOWER(username) = LOWER(?) AND domain IS NOT NULL ORDER BY id DESC LIMIT 1");
+        $stmtRemote->execute([$username]);
+        $remote = $stmtRemote->fetch(\PDO::FETCH_ASSOC);
+        return $remote ?: null;
     }
 
     private static function getRelationshipObj(\PDO $db, int $currentUserId, int $targetId): array {

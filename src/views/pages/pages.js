@@ -1529,7 +1529,7 @@ function createThreadTootElement(toot, isMain = false) {
                         ${toot.visibility === 'direct' ? `<span class="badge-direct">MENSAJE PRIVADO</span>` : ''}
                         ${toot.visibility === 'private' ? `<span class="badge-private">SOLO SEGUIDORES</span>` : ''}
                     </a>
-                    <a href="${tootStatusHref}" class="toot-time clickable-actor" onclick="event.preventDefault(); event.stopPropagation(); openCardThreadFromEl(this)" title="${absoluteDateStr}">${relativeDateStr}</a>${toot.edited_at ? `<button type="button" class="toot-edited-badge" onclick="event.preventDefault(); event.stopPropagation(); openStatusHistoryModalFromEl(this)" title="${__('toot_view_history', 'Ver historial de ediciones')}" style="background: none; border: none; padding: 0; margin-left: 6px; color: var(--text-muted); font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; opacity: 0.85;"><span class="material-icons-outlined" style="font-size: 13px;">edit</span>${__('toot_edited', 'Editado')}</button>` : ''}
+                    <a href="${tootStatusHref}" class="toot-time clickable-actor" onclick="event.preventDefault(); event.stopPropagation(); openCardThreadFromEl(this)" title="${absoluteDateStr}">${relativeDateStr}</a>${toot.edited_at ? `<button type="button" class="toot-edited-badge" onclick="event.preventDefault(); event.stopPropagation(); openStatusHistoryModalFromEl(this)" title="${__('toot_view_history', 'Ver historial de ediciones')}" style="width: auto !important; min-width: 0; background: none; border: none; padding: 0; margin: 0 0 0 6px !important; box-shadow: none !important; color: var(--text-muted); font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; opacity: 0.85;"><span class="material-icons-outlined" style="font-size: 13px;">edit</span>${__('toot_edited', 'Editado')}</button>` : ''}
                 </div>
                 ${effectiveContentHTML}
                 ${mediaHTML}
@@ -1664,7 +1664,7 @@ async function openStatusHistoryModal(toot) {
                 <span class="material-icons-outlined" style="font-size:20px; color:var(--primary, #6366f1);">history</span>
                 <span>${__('toot_history_title', 'Historial de ediciones')}</span>
             </h3>
-            <button type="button" onclick="document.getElementById('status-history-modal')?.remove()" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:20px; padding:4px;">✕</button>
+            <button type="button" onclick="document.getElementById('status-history-modal')?.remove()" style="width:auto !important; min-width:0; margin:0 !important; box-shadow:none !important; background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:20px; line-height:1; padding:4px 8px;">✕</button>
         </div>
         <div id="status-history-body" style="display:flex; flex-direction:column; gap:14px;">
             <div style="text-align:center; padding:24px; color:var(--text-muted);">${__('loading', 'Cargando...')}</div>
