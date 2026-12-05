@@ -212,6 +212,18 @@ window.addEventListener('DOMContentLoaded', () => {
         const composerCard = document.querySelector('#tab-feed .composer-card');
         const dragTarget = composerCard || textarea;
         
+        const ensureFloatingForMedia = () => {
+            if (composerCard && !composerCard.classList.contains('m5-floating') && !composerCard.classList.contains('zen-mode') && typeof m5OpenFloatingComposer === 'function') {
+                m5OpenFloatingComposer();
+            }
+        };
+
+        dragTarget.addEventListener('dragenter', (e) => {
+            const types = e.dataTransfer ? Array.from(e.dataTransfer.types || []) : [];
+            if (types.includes('Files')) {
+                ensureFloatingForMedia();
+            }
+        });
         dragTarget.addEventListener('dragover', (e) => {
             e.preventDefault();
             dragTarget.style.borderColor = 'var(--primary)';
@@ -224,6 +236,7 @@ window.addEventListener('DOMContentLoaded', () => {
             dragTarget.style.borderColor = '';
             const files = e.dataTransfer.files;
             if (files && files.length > 0) {
+                ensureFloatingForMedia();
                 for (let i = 0; i < files.length; i++) {
                     uploadFileDirectly(files[i]);
                 }
@@ -235,6 +248,7 @@ window.addEventListener('DOMContentLoaded', () => {
             const items = (e.clipboardData || e.originalEvent.clipboardData || window.clipboardData).items;
             for (let i = 0; i < items.length; i++) {
                 if (items[i].kind === 'file') {
+                    ensureFloatingForMedia();
                     const blob = items[i].getAsFile();
                     uploadFileDirectly(blob);
                 }
