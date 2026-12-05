@@ -126,6 +126,36 @@
     display: none !important;
 }
 
+/* Minimalist collapsed inline composer on top of timeline (expands & floats on click) */
+#tab-feed > .composer-card:not(.m5-floating):not(.zen-mode) {
+    padding: 12px 16px !important;
+    cursor: text;
+}
+
+#tab-feed > .composer-card:not(.m5-floating):not(.zen-mode) .composer-toolbar,
+#tab-feed > .composer-card:not(.m5-floating):not(.zen-mode) .m5-mobile-composer-meta,
+#tab-feed > .composer-card:not(.m5-floating):not(.zen-mode) .composer-context-bar,
+#tab-feed > .composer-card:not(.m5-floating):not(.zen-mode) .cw-input-container,
+#tab-feed > .composer-card:not(.m5-floating):not(.zen-mode) #composer-media-preview,
+#tab-feed > .composer-card:not(.m5-floating):not(.zen-mode) #composer-poll-container {
+    display: none !important;
+}
+
+#tab-feed > .composer-card:not(.m5-floating):not(.zen-mode) .composer-header {
+    margin-bottom: 0 !important;
+    align-items: center;
+}
+
+#tab-feed > .composer-card:not(.m5-floating):not(.zen-mode) .composer-textarea {
+    min-height: 36px !important;
+    height: 36px !important;
+    max-height: 36px !important;
+    padding: 7px 0 !important;
+    resize: none !important;
+    overflow: hidden !important;
+    cursor: text;
+}
+
 /* Modal composer anchored bottom-center on desktop, bottom-sheet on mobile */
 #modal-composer.m5-floating-composer {
     align-items: flex-end;

@@ -8520,6 +8520,34 @@ function m5OpenFloatingComposer(opts) {
     }, 60);
 }
 
+(function m5BindInlineExpandToFloat() {
+    function bind() {
+        const card = document.querySelector('#tab-feed > .composer-card');
+        if (!card || card.dataset.m5InlineBound === '1') return;
+        card.dataset.m5InlineBound = '1';
+        const openIfCollapsed = (e) => {
+            if (!card.classList.contains('m5-floating') && !card.classList.contains('zen-mode')) {
+                e.preventDefault();
+                m5OpenFloatingComposer();
+            }
+        };
+        card.addEventListener('click', openIfCollapsed);
+        const ta = card.querySelector('#composer-text');
+        if (ta) {
+            ta.addEventListener('focus', () => {
+                if (!card.classList.contains('m5-floating') && !card.classList.contains('zen-mode')) {
+                    m5OpenFloatingComposer();
+                }
+            });
+        }
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bind);
+    } else {
+        bind();
+    }
+})();
+
 function m5MinimizeComposer() {
     if (typeof isComposerZenActive === 'function' && isComposerZenActive()) toggleComposerZen(false);
     m5CloseVisibilityMenu();
