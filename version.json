@@ -1,5 +1,5 @@
 {
-  "version": "2.1.94",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.94/kutsocial-v2.1.94.zip",
-  "changelog": "Expand dropzone height on dragover so overlay text is never clipped"
+  "version": "2.1.95",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.95/kutsocial-v2.1.95.zip",
+  "changelog": "Protect linkified URLs from mention regex and fix mobile account menu clipping"
 }
