@@ -906,7 +906,37 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
         if (e) e.stopPropagation();
         var menu = document.getElementById('m5-account-menu');
         if (!menu) return;
-        menu.style.display = (menu.style.display === 'none' || !menu.style.display) ? 'block' : 'none';
+        var show = (menu.style.display === 'none' || !menu.style.display);
+        if (show && window.innerWidth <= 768) {
+            var btn = document.querySelector('.m5-avatar-btn');
+            var r = btn ? btn.getBoundingClientRect() : null;
+            if (menu.parentElement !== document.body) {
+                document.body.appendChild(menu);
+            }
+            var topPos = r ? Math.round(r.bottom + 8) : 110;
+            menu.style.position = 'fixed';
+            menu.style.top = topPos + 'px';
+            menu.style.left = '16px';
+            menu.style.right = 'auto';
+            menu.style.zIndex = '2300';
+            menu.style.maxWidth = 'calc(100vw - 32px)';
+            menu.style.maxHeight = 'calc(100dvh - ' + (topPos + 16) + 'px)';
+            menu.style.overflowY = 'auto';
+        } else if (show) {
+            var wrap = document.querySelector('.m5-account-wrap');
+            if (wrap && menu.parentElement !== wrap) {
+                wrap.appendChild(menu);
+            }
+            menu.style.position = '';
+            menu.style.top = '';
+            menu.style.left = '';
+            menu.style.right = '';
+            menu.style.zIndex = '';
+            menu.style.maxWidth = '';
+            menu.style.maxHeight = '';
+            menu.style.overflowY = '';
+        }
+        menu.style.display = show ? 'block' : 'none';
     }
     function toggleM5SearchPopover(force) {
         var modal = document.getElementById('m5-search-modal');
@@ -953,7 +983,7 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
     }
     document.addEventListener('click', function(e) {
         var menu = document.getElementById('m5-account-menu');
-        if (menu && menu.style.display === 'block' && !e.target.closest('.m5-account-wrap')) {
+        if (menu && menu.style.display === 'block' && !e.target.closest('.m5-account-wrap') && !e.target.closest('#m5-account-menu')) {
             menu.style.display = 'none';
         }
     });

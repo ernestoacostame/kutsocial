@@ -4554,14 +4554,17 @@ HTML;
         // 2. Escapar las partes restantes (que no son etiquetas aisladas)
         $escaped = htmlspecialchars($result, ENT_NOQUOTES, 'UTF-8');
         
-        // 3. Linkificar URLs en la parte escapada (no tocará los placeholders)
-        $escaped = preg_replace_callback('/\bhttps?:\/\/[^\s<>\'\"]+/i', function($m) {
+        // 3. Linkificar URLs en la parte escapada (guardar en placeholders para no romperlas en pasos 4/4.5)
+        $escaped = preg_replace_callback('/\bhttps?:\/\/[^\s<>\'\"]+/i', function($m) use (&$placeholders) {
             $rawUrl = htmlspecialchars_decode($m[0], ENT_NOQUOTES);
             $cleanRawUrl = rtrim($rawUrl, '.,;:!?)-');
             $trailingRaw = substr($rawUrl, strlen($cleanRawUrl));
             $cleanVisibleUrl = htmlspecialchars($cleanRawUrl, ENT_NOQUOTES, 'UTF-8');
             $trailingVisible = htmlspecialchars($trailingRaw, ENT_NOQUOTES, 'UTF-8');
-            return '<a href="' . htmlspecialchars($cleanRawUrl, ENT_COMPAT, 'UTF-8') . '" target="_blank" rel="nofollow noopener noreferrer">' . $cleanVisibleUrl . '</a>' . $trailingVisible;
+            $linkHtml = '<a href="' . htmlspecialchars($cleanRawUrl, ENT_COMPAT, 'UTF-8') . '" target="_blank" rel="nofollow noopener noreferrer">' . $cleanVisibleUrl . '</a>';
+            $placeholderKey = '___LINK_PLACEHOLDER_' . count($placeholders) . '___';
+            $placeholders[$placeholderKey] = $linkHtml;
+            return $placeholderKey . $trailingVisible;
         }, $escaped);
 
         // 4. Convertir menciones en enlaces
