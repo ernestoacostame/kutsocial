@@ -1,5 +1,5 @@
 {
-  "version": "2.1.95",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.95/kutsocial-v2.1.95.zip",
-  "changelog": "Protect linkified URLs from mention regex and fix mobile account menu clipping"
+  "version": "2.1.96",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.96/kutsocial-v2.1.96.zip",
+  "changelog": "Increase media proxy cache TTL, add fallback on errors, and clear remote trends cache on maintenance"
 }
