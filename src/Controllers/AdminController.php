@@ -1491,6 +1491,12 @@ class AdminController {
                             @rmdir($item->getPathname());
                         }
                     }
+                    if ($cacheDays === 0) {
+                        $trendsCache = sys_get_temp_dir() . '/kutsocial_remote_trends_v3.json';
+                        if (file_exists($trendsCache)) {
+                            @unlink($trendsCache);
+                        }
+                    }
                     $freedFormatted = $freedBytes >= (1024 * 1024 * 1024)
                         ? round($freedBytes / (1024 * 1024 * 1024), 2) . ' GB'
                         : round($freedBytes / (1024 * 1024), 2) . ' MB';

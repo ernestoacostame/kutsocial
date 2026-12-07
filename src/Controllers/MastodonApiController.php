@@ -9260,17 +9260,32 @@ HTML;
         $clientEtag = $hasCache ? ('"' . md5($urlHash . ':' . @filemtime($cachePath) . ':' . @filesize($cachePath)) . '"') : null;
         $ifNoneMatch = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
 
-        if ($hasCache && (time() - $lastVerified < 3600)) {
+        $serveCached = function() use ($cachePath, $contentType, $clientEtag, $ifNoneMatch): void {
             header("Content-Security-Policy: sandbox");
             header("X-Content-Type-Options: nosniff");
             header("Content-Type: " . $contentType);
-            header("Cache-Control: public, max-age=86400");
-            header("ETag: " . $clientEtag);
-            if ($ifNoneMatch !== '' && (trim($ifNoneMatch) === $clientEtag || str_contains($ifNoneMatch, $clientEtag))) {
-                http_response_code(304);
-                return;
+            header("Cache-Control: public, max-age=86400, must-revalidate");
+            if ($clientEtag) {
+                header("ETag: " . $clientEtag);
+                if ($ifNoneMatch !== '' && (trim($ifNoneMatch) === $clientEtag || str_contains($ifNoneMatch, $clientEtag))) {
+                    http_response_code(304);
+                    return;
+                }
             }
             readfile($cachePath);
+        };
+
+        if ($hasCache && (time() - $lastVerified < 86400)) {
+            $serveCached();
+            return;
+        }
+
+        if (!function_exists('curl_init')) {
+            if ($hasCache) {
+                $serveCached();
+                return;
+            }
+            http_response_code(503);
             return;
         }
 
@@ -9343,22 +9358,10 @@ HTML;
             return;
         }
 
-        if ($hasCache && ($httpCode == 304 || $execOk === false)) {
+        if ($hasCache && ($httpCode == 304 || $execOk === false || $httpCode >= 400)) {
             $cachedMeta['last_verified'] = time();
             file_put_contents($metaPath, json_encode($cachedMeta));
-
-            header("Content-Security-Policy: sandbox");
-            header("X-Content-Type-Options: nosniff");
-            header("Content-Type: " . $contentType);
-            header("Cache-Control: public, max-age=86400");
-            if ($clientEtag) {
-                header("ETag: " . $clientEtag);
-                if ($ifNoneMatch !== '' && (trim($ifNoneMatch) === $clientEtag || str_contains($ifNoneMatch, $clientEtag))) {
-                    http_response_code(304);
-                    return;
-                }
-            }
-            readfile($cachePath);
+            $serveCached();
             return;
         }
 
