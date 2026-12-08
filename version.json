@@ -1,5 +1,5 @@
 {
-  "version": "2.1.100",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.100/kutsocial-v2.1.100.zip",
-  "changelog": "Upgrade ActivityPub outbox pagination and compliance for external bots"
+  "version": "2.1.101",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.101/kutsocial-v2.1.101.zip",
+  "changelog": "Fix media upload compatibility for Mona and iOS Mastodon clients"
 }
