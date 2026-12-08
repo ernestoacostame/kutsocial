@@ -7329,6 +7329,19 @@ HTML;
         return $rows;
     }
 
+    private static function parseIniBytes(string $val): int {
+        $val = trim($val);
+        if ($val === '') return 0;
+        $last = strtolower($val[strlen($val) - 1]);
+        $num = (int)$val;
+        return match ($last) {
+            'g' => $num * 1024 * 1024 * 1024,
+            'm' => $num * 1024 * 1024,
+            'k' => $num * 1024,
+            default => $num,
+        };
+    }
+
     public static function uploadMedia(): void {
         $account = self::getAuthenticatedAccount();
         if (!$account) {
@@ -7336,14 +7349,81 @@ HTML;
             return;
         }
 
-        if (!isset($_FILES['file'])) {
+        $file = null;
+        $isTempSynthetic = false;
+
+        if (isset($_FILES['file'])) {
+            $file = $_FILES['file'];
+        } elseif (!empty($_FILES)) {
+            $file = reset($_FILES);
+        }
+
+        // Normalizar si se envió como array (ej. file[])
+        if (is_array($file) && isset($file['tmp_name']) && is_array($file['tmp_name'])) {
+            $file = [
+                'name'     => $file['name'][0] ?? 'upload',
+                'type'     => $file['type'][0] ?? 'application/octet-stream',
+                'tmp_name' => $file['tmp_name'][0] ?? '',
+                'error'    => $file['error'][0] ?? UPLOAD_ERR_NO_FILE,
+                'size'     => $file['size'][0] ?? 0,
+            ];
+        }
+
+        // Detectar si PHP descartó $_FILES por exceder post_max_size
+        if ($file === null) {
+            $contentLen = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
+            $postMaxStr = (string)ini_get('post_max_size');
+            $postMaxBytes = self::parseIniBytes($postMaxStr);
+            if ($contentLen > 0 && empty($_POST) && $postMaxBytes > 0 && $contentLen > $postMaxBytes) {
+                self::log("uploadMedia: Content-Length ($contentLen) excede post_max_size ($postMaxStr).");
+                Router::json(['error' => "El archivo supera el límite post_max_size del servidor ($postMaxStr)."], 413);
+                return;
+            }
+
+            // Fallback: multipart sin filename= (PHP lo pone en $_POST['file'])
+            if (!empty($_POST['file']) && is_string($_POST['file'])) {
+                $tmp = @tempnam(sys_get_temp_dir(), 'ks_up_');
+                if ($tmp && @file_put_contents($tmp, $_POST['file']) !== false) {
+                    $file = [
+                        'name'     => 'upload.bin',
+                        'type'     => 'application/octet-stream',
+                        'tmp_name' => $tmp,
+                        'error'    => UPLOAD_ERR_OK,
+                        'size'     => strlen($_POST['file']),
+                    ];
+                    $isTempSynthetic = true;
+                }
+            } else {
+                // Fallback: cuerpo binario directo (Content-Type: image/*, video/*, audio/*)
+                $ct = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
+                if (preg_match('#^(image|video|audio)/|application/octet-stream#', $ct)) {
+                    $raw = @file_get_contents('php://input');
+                    if (is_string($raw) && $raw !== '') {
+                        $tmp = @tempnam(sys_get_temp_dir(), 'ks_up_');
+                        if ($tmp && @file_put_contents($tmp, $raw) !== false) {
+                            $file = [
+                                'name'     => 'upload.bin',
+                                'type'     => $ct,
+                                'tmp_name' => $tmp,
+                                'error'    => UPLOAD_ERR_OK,
+                                'size'     => strlen($raw),
+                            ];
+                            $isTempSynthetic = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if ($file === null) {
             $receivedKeys = implode(', ', array_keys($_FILES));
-            self::log("uploadMedia: No se recibió la clave 'file' en $_FILES. Claves recibidas: [$receivedKeys]");
+            $postKeys = implode(', ', array_keys($_POST));
+            $ct = $_SERVER['CONTENT_TYPE'] ?? 'none';
+            $cl = $_SERVER['CONTENT_LENGTH'] ?? '0';
+            self::log("uploadMedia: No se recibió ningún archivo. FILES=[$receivedKeys] POST=[$postKeys] CT=[$ct] CL=[$cl] post_max_size=" . ini_get('post_max_size') . " upload_max_filesize=" . ini_get('upload_max_filesize'));
             Router::json(['error' => 'No se recibió ningún archivo.'], 400);
             return;
         }
-
-        $file = $_FILES['file'];
         if ($file['error'] !== UPLOAD_ERR_OK) {
             $errCode = $file['error'];
             $errMsg = "Error de subida de PHP (Código $errCode).";
@@ -7389,6 +7469,7 @@ HTML;
         }
 
         if ($realMime === '' || !isset($allowedMimeMap[$realMime])) {
+            if ($isTempSynthetic && !empty($file['tmp_name'])) @unlink($file['tmp_name']);
             self::log("uploadMedia: Tipo MIME real no permitido: '$realMime'");
             Router::json(['error' => 'Tipo de archivo multimedia no permitido.'], 400);
             return;
@@ -7402,6 +7483,7 @@ HTML;
         $uploadsDir = dirname(Database::getDbPath()) . '/uploads';
         if (!is_dir($uploadsDir)) {
             if (!@mkdir($uploadsDir, 0755, true)) {
+                if ($isTempSynthetic && !empty($file['tmp_name'])) @unlink($file['tmp_name']);
                 self::log("uploadMedia: Error al crear el directorio de subidas: '$uploadsDir'");
                 Router::json(['error' => 'No se pudo crear el directorio de subidas.'], 500);
                 return;
@@ -7412,7 +7494,12 @@ HTML;
         $filename = 'media_' . $mediaId . '.' . $ext;
         $targetFile = $uploadsDir . '/' . $filename;
 
-        if (!move_uploaded_file($file['tmp_name'], $targetFile)) {
+        $moved = $isTempSynthetic
+            ? (@rename($file['tmp_name'], $targetFile) || (@copy($file['tmp_name'], $targetFile) && @unlink($file['tmp_name'])))
+            : move_uploaded_file($file['tmp_name'], $targetFile);
+
+        if (!$moved) {
+            if ($isTempSynthetic && !empty($file['tmp_name'])) @unlink($file['tmp_name']);
             self::log("uploadMedia: No se pudo mover el archivo temporal '{$file['tmp_name']}' a '$targetFile'. Revisa permisos de escritura.");
             Router::json(['error' => 'No se pudo guardar el archivo multimedia en el disco.'], 500);
             return;
@@ -7428,7 +7515,11 @@ HTML;
 
         self::log("uploadMedia: Archivo '$filename' ({$file['size']} bytes) subido con éxito por el usuario '{$account['username']}'");
 
-        $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
+        $proto = 'http';
+        if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')) {
+            $proto = 'https';
+        }
         $domain = $_SERVER['HTTP_HOST'] ?? 'localhost';
 
         $description = trim($_POST['description'] ?? $_GET['description'] ?? '');
