@@ -1859,6 +1859,8 @@ button:hover {
     border-radius: 10px;
     padding: 3px;
     gap: 2px;
+    max-width: 100%;
+    overflow-x: auto;
 }
 .pill-toggle-btn {
     width: auto !important;

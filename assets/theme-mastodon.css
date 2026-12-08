@@ -1086,8 +1086,8 @@ html[data-ui-theme="mastodon"] #tab-profile .pill-toggle-group {
     overflow-x: auto;
 }
 
-html[data-ui-theme="mastodon"] .profile-subtab-btn {
-    flex: 1 1 0%;
+html[data-ui-theme="mastodon"] #tab-profile .profile-subtab-btn {
+    flex: 1 0 auto;
     justify-content: center !important;
     border-radius: 0 !important;
     padding: 12px 10px !important;
@@ -1097,12 +1097,12 @@ html[data-ui-theme="mastodon"] .profile-subtab-btn {
     box-shadow: none !important;
 }
 
-html[data-ui-theme="mastodon"] .profile-subtab-btn:hover {
+html[data-ui-theme="mastodon"] #tab-profile .profile-subtab-btn:hover {
     background: var(--surface-hover) !important;
     color: var(--text-color) !important;
 }
 
-html[data-ui-theme="mastodon"] .profile-subtab-btn.active {
+html[data-ui-theme="mastodon"] #tab-profile .profile-subtab-btn.active {
     background: transparent !important;
     color: var(--text-color) !important;
     border-bottom-color: var(--primary) !important;
