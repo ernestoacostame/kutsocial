@@ -1,5 +1,5 @@
 {
-  "version": "2.1.98",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.98/kutsocial-v2.1.98.zip",
-  "changelog": "Fix Edit Profile modal tabs alignment and overflow in Mastodon theme"
+  "version": "2.1.99",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.99/kutsocial-v2.1.99.zip",
+  "changelog": "Widen composer modal and improve toolbar spacing"
 }
