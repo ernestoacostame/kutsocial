@@ -1,5 +1,5 @@
 {
-  "version": "2.1.96",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.96/kutsocial-v2.1.96.zip",
-  "changelog": "Increase media proxy cache TTL, add fallback on errors, and clear remote trends cache on maintenance"
+  "version": "2.1.97",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.97/kutsocial-v2.1.97.zip",
+  "changelog": "Login label: Username or Email"
 }
