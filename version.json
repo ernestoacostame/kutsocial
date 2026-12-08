@@ -1,5 +1,5 @@
 {
-  "version": "2.1.97",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.97/kutsocial-v2.1.97.zip",
-  "changelog": "Login label: Username or Email"
+  "version": "2.1.98",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.98/kutsocial-v2.1.98.zip",
+  "changelog": "Fix Edit Profile modal tabs alignment and overflow in Mastodon theme"
 }
