@@ -1181,15 +1181,24 @@ button:hover {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
     border-top: 1px solid var(--border-color);
     padding-top: 12px;
     margin-top: 12px;
 }
 
+.composer-toolbar > div:last-child {
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
 .composer-tools {
     display: flex;
-    gap: 12px;
+    gap: 6px;
     align-items: center;
+    flex-wrap: wrap;
+    min-width: 0;
 }
 
 .composer-tool-btn {

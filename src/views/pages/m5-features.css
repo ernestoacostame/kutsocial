@@ -212,6 +212,8 @@
 }
 
 #modal-composer.m5-floating-composer .modal-card {
+    max-width: min(680px, calc(100vw - 24px)) !important;
+    width: 100% !important;
     border-radius: 16px !important;
     background: var(--surface-elevated, var(--bg-color)) !important;
 }
