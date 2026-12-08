@@ -25,6 +25,7 @@ return [
     'logout' => 'Cerrar Sesión',
     'login' => 'Iniciar Sesión',
     'username' => 'Usuario',
+    'login_user_or_email' => 'Usuario o Correo Electrónico',
     'password' => 'Contraseña',
     'next' => 'Siguiente',
     'verify' => 'Verificar',

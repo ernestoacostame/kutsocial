@@ -446,8 +446,8 @@ class MastodonApiController {
             <input type="hidden" name="scope" value="{$scope}">
             
             <div class="form-group">
-                <label for="username">Usuario</label>
-                <input type="text" id="username" name="username" required placeholder="Tu usuario local">
+                <label for="username">Usuario o Correo Electrónico / Username or Email</label>
+                <input type="text" id="username" name="username" required placeholder="usuario o correo@ejemplo.com">
             </div>
             
             <div class="form-group">
@@ -732,7 +732,7 @@ HTML;
             <input type="hidden" name="scope" value="{$eScope}">
             
             <div class="form-group">
-                <label for="username">Usuario</label>
+                <label for="username">Usuario o Correo Electrónico / Username or Email</label>
                 <input type="text" id="username" name="username" required value="{$eUsername}">
             </div>
             

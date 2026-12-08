@@ -299,7 +299,7 @@ class AdminController {
         $version = KUTSOCIAL_VERSION;
 
         $txtTitle = htmlspecialchars(I18n::t('login') . ' - KutSocial Admin');
-        $lblUser = htmlspecialchars(I18n::t('username'));
+        $lblUser = htmlspecialchars(I18n::t('login_user_or_email'));
         $lblPass = htmlspecialchars(I18n::t('password'));
         $btnNext = htmlspecialchars(I18n::t('next'));
         $lbl2fa = htmlspecialchars(I18n::t('admin_2fa_title'));

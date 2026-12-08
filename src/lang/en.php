@@ -25,6 +25,7 @@ return [
     'logout' => 'Log Out',
     'login' => 'Log In',
     'username' => 'Username',
+    'login_user_or_email' => 'Username or Email',
     'password' => 'Password',
     'next' => 'Next',
     'verify' => 'Verify',
