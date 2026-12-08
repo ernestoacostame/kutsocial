@@ -1,5 +1,5 @@
 {
-  "version": "2.1.99",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.99/kutsocial-v2.1.99.zip",
-  "changelog": "Widen composer modal and improve toolbar spacing"
+  "version": "2.1.100",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.100/kutsocial-v2.1.100.zip",
+  "changelog": "Upgrade ActivityPub outbox pagination and compliance for external bots"
 }
