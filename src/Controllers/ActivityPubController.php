@@ -894,21 +894,67 @@ XML;
 
         if (!$account) {
             Router::json(['error' => 'Actor no encontrado'], 404);
+            return;
         }
 
-        $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
+        $proto = 'http';
+        if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')) {
+            $proto = 'https';
+        }
         $domain = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $outboxUrl = "$proto://$domain/users/$username/outbox";
+        $actorUrl = "$proto://$domain/users/$username";
+        $outboxUrl = "$actorUrl/outbox";
 
-        // Obtener statuses de la base de datos (solo públicos y no listados)
-        $statusStmt = $db->prepare("
-            SELECT * FROM statuses 
-            WHERE account_id = ? AND visibility IN ('public', 'unlisted') 
-            ORDER BY id DESC LIMIT 20
-        ");
-        $statusStmt->execute([$account['id']]);
-        $statuses = $statusStmt->fetchAll();
+        $countStmt = $db->prepare("SELECT COUNT(*) FROM statuses WHERE account_id = ? AND visibility IN ('public', 'unlisted')");
+        $countStmt->execute([$account['id']]);
+        $totalItems = (int)$countStmt->fetchColumn();
 
+        $isPage = isset($_GET['page']) && ($_GET['page'] === 'true' || $_GET['page'] === '1');
+        $maxId = isset($_GET['max_id']) && is_numeric($_GET['max_id']) ? (int)$_GET['max_id'] : null;
+        $minId = isset($_GET['min_id']) && is_numeric($_GET['min_id']) ? (int)$_GET['min_id'] : null;
+
+        if (!$isPage && $maxId === null && $minId === null) {
+            header('Content-Type: application/activity+json; charset=utf-8');
+            echo json_encode([
+                '@context' => 'https://www.w3.org/ns/activitystreams',
+                'id' => $outboxUrl,
+                'type' => 'OrderedCollection',
+                'totalItems' => $totalItems,
+                'first' => "$outboxUrl?page=true",
+                'last' => "$outboxUrl?min_id=0&page=true",
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $limit = 40;
+        if ($maxId !== null) {
+            $statusStmt = $db->prepare("
+                SELECT * FROM statuses
+                WHERE account_id = ? AND visibility IN ('public', 'unlisted') AND id < ?
+                ORDER BY id DESC LIMIT $limit
+            ");
+            $statusStmt->execute([$account['id'], $maxId]);
+            $statuses = $statusStmt->fetchAll();
+        } elseif ($minId !== null) {
+            $statusStmt = $db->prepare("
+                SELECT * FROM statuses
+                WHERE account_id = ? AND visibility IN ('public', 'unlisted') AND id > ?
+                ORDER BY id ASC LIMIT $limit
+            ");
+            $statusStmt->execute([$account['id'], $minId]);
+            $statuses = array_reverse($statusStmt->fetchAll());
+        } else {
+            $statusStmt = $db->prepare("
+                SELECT * FROM statuses
+                WHERE account_id = ? AND visibility IN ('public', 'unlisted')
+                ORDER BY id DESC LIMIT $limit
+            ");
+            $statusStmt->execute([$account['id']]);
+            $statuses = $statusStmt->fetchAll();
+        }
+
+        $stmtUriById = $db->prepare("SELECT uri FROM statuses WHERE id = ? LIMIT 1");
         $items = [];
         foreach ($statuses as $status) {
             $visibility = $status['visibility'] ?? 'public';
@@ -916,31 +962,68 @@ XML;
             $cc = [];
             if ($visibility === 'public') {
                 $to[] = 'https://www.w3.org/ns/activitystreams#Public';
-                $cc[] = "$proto://$domain/users/$username/followers";
+                $cc[] = "$actorUrl/followers";
             } else { // unlisted
-                $to[] = "$proto://$domain/users/$username/followers";
+                $to[] = "$actorUrl/followers";
                 $cc[] = 'https://www.w3.org/ns/activitystreams#Public';
             }
 
-            $htmlContent = \KutSocial\Controllers\MastodonApiController::formatLocalContentToHtml($status['content'], $domain, $db, $proto);
+            $published = date('c', strtotime($status['created_at']));
+            $rawContent = (string)($status['content'] ?? '');
+
+            // Pure boost/reblog -> Announce activity
+            if (!empty($status['reblog_of_id']) && trim(strip_tags($rawContent)) === '') {
+                $stmtUriById->execute([$status['reblog_of_id']]);
+                $targetUri = $stmtUriById->fetchColumn();
+                if ($targetUri) {
+                    $items[] = [
+                        'id' => $status['uri'] . '/activity',
+                        'type' => 'Announce',
+                        'actor' => $actorUrl,
+                        'published' => $published,
+                        'to' => $to,
+                        'cc' => $cc,
+                        'object' => $targetUri,
+                    ];
+                    continue;
+                }
+            }
+
+            $htmlContent = \KutSocial\Controllers\MastodonApiController::formatLocalContentToHtml($rawContent, $domain, $db, $proto);
             $objectNote = [
                 'id' => $status['uri'],
                 'type' => 'Note',
+                'attributedTo' => $actorUrl,
+                'url' => $status['uri'],
                 'content' => $htmlContent,
-                'published' => date('c', strtotime($status['created_at'])),
+                'published' => $published,
                 'to' => $to,
-                'cc' => $cc
+                'cc' => $cc,
+                'sensitive' => !empty($status['spoiler_text']),
             ];
 
-            $apTags = \KutSocial\Controllers\MastodonApiController::extractActivityPubTagsFromRawContent($status['content'], $domain, $db, $proto);
+            if (!empty($status['spoiler_text'])) {
+                $objectNote['summary'] = $status['spoiler_text'];
+            }
+
+            if (!empty($status['in_reply_to_url'])) {
+                $objectNote['inReplyTo'] = $status['in_reply_to_url'];
+            } elseif (!empty($status['in_reply_to_id'])) {
+                $stmtUriById->execute([$status['in_reply_to_id']]);
+                $replyUri = $stmtUriById->fetchColumn();
+                if ($replyUri) {
+                    $objectNote['inReplyTo'] = $replyUri;
+                }
+            }
+
+            $apTags = \KutSocial\Controllers\MastodonApiController::extractActivityPubTagsFromRawContent($rawContent, $domain, $db, $proto);
             if (!empty($apTags)) {
                 $objectNote['tag'] = $apTags;
             }
 
             if (!empty($status['reblog_of_id'])) {
-                $stmtQuoteUri = $db->prepare("SELECT uri FROM statuses WHERE id = ? LIMIT 1");
-                $stmtQuoteUri->execute([$status['reblog_of_id']]);
-                $quoteUri = $stmtQuoteUri->fetchColumn();
+                $stmtUriById->execute([$status['reblog_of_id']]);
+                $quoteUri = $stmtUriById->fetchColumn();
                 if ($quoteUri) {
                     $objectNote['quoteUrl'] = $quoteUri;
                 }
@@ -967,20 +1050,38 @@ XML;
             $items[] = [
                 'id' => $status['uri'] . '/activity',
                 'type' => 'Create',
-                'actor' => "$proto://$domain/users/$username",
+                'actor' => $actorUrl,
+                'published' => $published,
                 'to' => $to,
                 'cc' => $cc,
                 'object' => $objectNote
             ];
         }
 
-        Router::json([
+        $pageId = "$outboxUrl?page=true";
+        if ($maxId !== null) $pageId = "$outboxUrl?max_id=$maxId&page=true";
+        elseif ($minId !== null) $pageId = "$outboxUrl?min_id=$minId&page=true";
+
+        $pagePayload = [
             '@context' => 'https://www.w3.org/ns/activitystreams',
-            'id' => $outboxUrl,
-            'type' => 'OrderedCollection',
-            'totalItems' => count($items),
-            'orderedItems' => $items
-        ]);
+            'id' => $pageId,
+            'type' => 'OrderedCollectionPage',
+            'partOf' => $outboxUrl,
+            'orderedItems' => $items,
+        ];
+
+        if (!empty($statuses)) {
+            $firstId = (int)$statuses[0]['id'];
+            $lastId = (int)$statuses[count($statuses) - 1]['id'];
+            $pagePayload['prev'] = "$outboxUrl?min_id=$firstId&page=true";
+            if (count($statuses) === $limit) {
+                $pagePayload['next'] = "$outboxUrl?max_id=$lastId&page=true";
+            }
+        }
+
+        header('Content-Type: application/activity+json; charset=utf-8');
+        echo json_encode($pagePayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
     }
 
     // --- Lógica interna ---
