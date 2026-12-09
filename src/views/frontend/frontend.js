@@ -981,8 +981,8 @@ function startStreaming() {
         window._ksVisibilityBound = true;
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible' && document.getElementById('tab-feed')) {
-                if (typeof loadTimeline === 'function' && currentTimeline !== 'thread-view') {
-                    loadTimeline(false);
+                if (typeof pollNewToots === 'function') {
+                    pollNewToots();
                 }
                 if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
                     startStreaming();
@@ -990,6 +990,49 @@ function startStreaming() {
             }
         });
     }
+
+    if (!window._ksTimelinePollTimer) {
+        window._ksTimelinePollTimer = setInterval(() => {
+            if (document.visibilityState === 'visible' && document.getElementById('tab-feed')) {
+                pollNewToots();
+            }
+        }, 15000);
+    }
+}
+
+async function pollNewToots() {
+    if (isLoadingToots || !lastId || lastId <= 0) return;
+    if (!['home', 'local', 'public'].includes(currentTimeline) && !currentTimeline.startsWith('list_') && !currentTimeline.startsWith('tag_')) {
+        return;
+    }
+    let url = '/api/v1/timelines/public';
+    if (currentTimeline === 'home') {
+        url = '/api/v1/timelines/home';
+    } else if (currentTimeline === 'local') {
+        url = '/api/v1/timelines/public?local=true';
+    } else if (currentTimeline.startsWith('list_')) {
+        url = `/api/v1/timelines/list/${currentTimeline.split('_')[1]}`;
+    } else if (currentTimeline.startsWith('tag_')) {
+        url = `/api/v1/timelines/tag/${currentTimeline.split('_')[1]}`;
+    }
+    const sep = url.includes('?') ? '&' : '?';
+    try {
+        const headers = { 'Accept': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const res = await fetch(`${url}${sep}since_id=${lastId}&limit=20`, { headers, cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) return;
+        const ordered = [...data].reverse();
+        ordered.forEach(toot => {
+            const idInt = parseInt(toot.id);
+            if (idInt > lastId) lastId = idInt;
+            prependToot(toot, true);
+        });
+        if (currentTimeline === 'home') {
+            try { sessionStorage.removeItem('kutsocial_home_cache_v1'); } catch (e) {}
+        }
+    } catch (e) {}
 }
 
 function updateTimelineScrollTopUI() {

@@ -4496,7 +4496,9 @@ HTML;
 
         $db = Database::connect();
         $startTime = time();
-        $timeout = 25;
+        $timeout = 12;
+        echo "retry: 5000\n\n";
+        flush();
 
         while (time() - $startTime < $timeout) {
             if (connection_aborted()) {
