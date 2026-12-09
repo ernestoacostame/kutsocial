@@ -1,5 +1,5 @@
 {
-  "version": "2.1.108",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.108/kutsocial-v2.1.108.zip",
-  "changelog": "Fix undefined escapeHtml ReferenceError in timeline rendering"
+  "version": "2.1.109",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.109/kutsocial-v2.1.109.zip",
+  "changelog": "Add 15s since_id timeline polling fallback and reduce SSE worker hold"
 }
