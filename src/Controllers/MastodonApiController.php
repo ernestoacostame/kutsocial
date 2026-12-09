@@ -347,6 +347,7 @@ class MastodonApiController {
         $redirectUri = htmlspecialchars($_GET['redirect_uri'] ?? '', ENT_QUOTES, 'UTF-8');
         $responseType = htmlspecialchars($_GET['response_type'] ?? '', ENT_QUOTES, 'UTF-8');
         $scope = htmlspecialchars($_GET['scope'] ?? '', ENT_QUOTES, 'UTF-8');
+        $state = htmlspecialchars($_GET['state'] ?? '', ENT_QUOTES, 'UTF-8');
         $prompt = trim((string)($_GET['prompt'] ?? ''));
         $promptBanner = '';
         if ($prompt === 'create') {
@@ -444,6 +445,7 @@ class MastodonApiController {
             <input type="hidden" name="redirect_uri" value="{$redirectUri}">
             <input type="hidden" name="response_type" value="{$responseType}">
             <input type="hidden" name="scope" value="{$scope}">
+            <input type="hidden" name="state" value="{$state}">
             
             <div class="form-group">
                 <label for="username">Usuario o Correo Electrónico / Username or Email</label>
@@ -469,6 +471,7 @@ HTML;
         $redirectUri = htmlspecialchars($params['redirect_uri'] ?? '', ENT_QUOTES, 'UTF-8');
         $responseType = htmlspecialchars($params['response_type'] ?? '', ENT_QUOTES, 'UTF-8');
         $scope = htmlspecialchars($params['scope'] ?? '', ENT_QUOTES, 'UTF-8');
+        $state = htmlspecialchars($params['state'] ?? '', ENT_QUOTES, 'UTF-8');
         $username = htmlspecialchars($params['username'] ?? '', ENT_QUOTES, 'UTF-8');
         $password = htmlspecialchars($params['password'] ?? '', ENT_QUOTES, 'UTF-8');
 
@@ -582,6 +585,7 @@ HTML;
             <input type="hidden" name="redirect_uri" value="{$redirectUri}">
             <input type="hidden" name="response_type" value="{$responseType}">
             <input type="hidden" name="scope" value="{$scope}">
+            <input type="hidden" name="state" value="{$state}">
             <input type="hidden" name="username" value="{$username}">
             <input type="hidden" name="password" value="{$password}">
             
@@ -607,6 +611,7 @@ HTML;
         $redirectUri = $_POST['redirect_uri'] ?? '';
         $responseType = $_POST['response_type'] ?? '';
         $scope = $_POST['scope'] ?? '';
+        $state = (string)($_POST['state'] ?? '');
         $username = trim($_POST['username'] ?? '');
         $password = $_POST['password'] ?? '';
 
@@ -627,6 +632,7 @@ HTML;
             $eRedirectUri = htmlspecialchars($redirectUri, ENT_QUOTES, 'UTF-8');
             $eResponseType = htmlspecialchars($responseType, ENT_QUOTES, 'UTF-8');
             $eScope = htmlspecialchars($scope, ENT_QUOTES, 'UTF-8');
+            $eState = htmlspecialchars($state, ENT_QUOTES, 'UTF-8');
             $eUsername = htmlspecialchars($username, ENT_QUOTES, 'UTF-8');
             $html = <<<HTML
 <!DOCTYPE html>
@@ -730,6 +736,7 @@ HTML;
             <input type="hidden" name="redirect_uri" value="{$eRedirectUri}">
             <input type="hidden" name="response_type" value="{$eResponseType}">
             <input type="hidden" name="scope" value="{$eScope}">
+            <input type="hidden" name="state" value="{$eState}">
             
             <div class="form-group">
                 <label for="username">Usuario o Correo Electrónico / Username or Email</label>
@@ -846,10 +853,9 @@ HTML;
             Router::html($html);
         } else {
             $redirectUrl = $redirectUri;
-            if (str_contains($redirectUrl, '?')) {
-                $redirectUrl .= '&code=' . urlencode($code);
-            } else {
-                $redirectUrl .= '?code=' . urlencode($code);
+            $redirectUrl .= (str_contains($redirectUrl, '?') ? '&' : '?') . 'code=' . urlencode($code);
+            if ($state !== '') {
+                $redirectUrl .= '&state=' . urlencode($state);
             }
             \KutSocial\Controllers\ActivityPubController::debugLog("handleAuthorize: redirecting browser");
             header("Location: " . $redirectUrl);
