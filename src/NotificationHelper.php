@@ -330,27 +330,59 @@ class NotificationHelper {
      * Fetch page open graph details for a link preview card.
      */
     public static function fetchLinkCard(string $url): ?array {
-        if (!\KutSocial\SecurityHelper::isSafeExternalUrl($url)) {
-            return null;
-        }
-        $host = parse_url($url, PHP_URL_HOST);
-        if (!$host || $host === ($_SERVER['HTTP_HOST'] ?? 'localhost') || $host === '127.0.0.1') {
-            return null;
+        $currentUrl = $url;
+        $html = false;
+        $httpCode = 0;
+
+        for ($hop = 0; $hop < 5; $hop++) {
+            if (!\KutSocial\SecurityHelper::isSafeExternalUrl($currentUrl)) {
+                return null;
+            }
+            $hopHost = parse_url($currentUrl, PHP_URL_HOST);
+            if (!$hopHost || $hopHost === ($_SERVER['HTTP_HOST'] ?? 'localhost') || $hopHost === '127.0.0.1') {
+                return null;
+            }
+
+            $ch = curl_init();
+            curl_setopt($ch, CURLOPT_URL, $currentUrl);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+            curl_setopt($ch, CURLOPT_HEADER, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 6);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, \KutSocial\Database::verifySsl());
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, \KutSocial\Database::verifySsl() ? 2 : 0);
+            curl_setopt($ch, CURLOPT_USERAGENT, 'KutSocial-CardParser/1.0');
+            $resp = curl_exec($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $headerSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+            curl_close($ch);
+
+            if ($resp === false) {
+                return null;
+            }
+
+            $rawHeaders = substr((string)$resp, 0, $headerSize);
+            $html = substr((string)$resp, $headerSize);
+
+            if (in_array($httpCode, [301, 302, 303, 307, 308], true)) {
+                if (preg_match('/^Location:\s*(.+)$/im', $rawHeaders, $locMatch)) {
+                    $loc = trim($locMatch[1]);
+                    if (str_starts_with($loc, '//')) {
+                        $loc = (parse_url($currentUrl, PHP_URL_SCHEME) ?: 'https') . ':' . $loc;
+                    } elseif (str_starts_with($loc, '/')) {
+                        $scheme = parse_url($currentUrl, PHP_URL_SCHEME) ?: 'https';
+                        $loc = $scheme . '://' . $hopHost . $loc;
+                    }
+                    $currentUrl = $loc;
+                    continue;
+                }
+                return null;
+            }
+            break;
         }
 
-        $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 6);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, \KutSocial\Database::verifySsl());
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, \KutSocial\Database::verifySsl() ? 2 : 0);
-        curl_setopt($ch, CURLOPT_USERAGENT, 'KutSocial-CardParser/1.0');
-        $html = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($httpCode !== 200 || !$html) {
+        $host = parse_url($currentUrl, PHP_URL_HOST) ?: parse_url($url, PHP_URL_HOST);
+        if (!$host) {
             return null;
         }
 
@@ -359,26 +391,64 @@ class NotificationHelper {
         $image = '';
         $creator = '';
 
-        if (preg_match('/<title>(.*?)<\/title>/is', $html, $matches)) {
-            $title = html_entity_decode(trim($matches[1]), ENT_QUOTES, 'UTF-8');
-        }
-        if (preg_match('/<meta[^>]+(?:property|name)="og:title"[^>]+content="([^"]+)"/i', $html, $matches)) {
-            $title = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
+        if ($httpCode === 200 && $html) {
+            if (preg_match('/<title>(.*?)<\/title>/is', $html, $matches)) {
+                $title = html_entity_decode(trim($matches[1]), ENT_QUOTES, 'UTF-8');
+            }
+            if (preg_match('/<meta[^>]+(?:property|name)=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $matches)
+                || preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']og:title["\']/i', $html, $matches)) {
+                $title = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
+            }
+
+            if (preg_match('/<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $matches)
+                || preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+name=["\']description["\']/i', $html, $matches)) {
+                $description = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
+            }
+            if (preg_match('/<meta[^>]+(?:property|name)=["\']og:description["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $matches)
+                || preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']og:description["\']/i', $html, $matches)) {
+                $description = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
+            }
+
+            if (preg_match('/<meta[^>]+(?:property|name)=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $matches)
+                || preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']og:image["\']/i', $html, $matches)) {
+                $image = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
+            }
+
+            if (preg_match('/<meta[^>]+(?:name|property)=["\']fediverse:creator["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $matches)) {
+                $creator = trim($matches[1]);
+            }
         }
 
-        if (preg_match('/<meta[^>]+name="description"[^>]+content="([^"]+)"/i', $html, $matches)) {
-            $description = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
-        }
-        if (preg_match('/<meta[^>]+(?:property|name)="og:description"[^>]+content="([^"]+)"/i', $html, $matches)) {
-            $description = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
+        // Fallback oEmbed para YouTube (youtu.be / youtube.com) si no se obtuvo título o miniatura
+        if (($title === '' || $image === '') && preg_match('#^https?://(?:www\.|m\.)?(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|live/))#i', $url)) {
+            $oembedUrl = 'https://www.youtube.com/oembed?url=' . urlencode($url) . '&format=json';
+            $ch = curl_init($oembedUrl);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, \KutSocial\Database::verifySsl());
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, \KutSocial\Database::verifySsl() ? 2 : 0);
+            curl_setopt($ch, CURLOPT_USERAGENT, 'KutSocial-CardParser/1.0');
+            $oeResp = curl_exec($ch);
+            $oeCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($oeCode === 200 && $oeResp) {
+                $oe = json_decode($oeResp, true);
+                if (is_array($oe)) {
+                    if ($title === '' && !empty($oe['title'])) {
+                        $title = (string)$oe['title'];
+                    }
+                    if ($image === '' && !empty($oe['thumbnail_url'])) {
+                        $image = (string)$oe['thumbnail_url'];
+                    }
+                    if ($description === '' && !empty($oe['author_name'])) {
+                        $description = 'YouTube · ' . $oe['author_name'];
+                    }
+                }
+            }
         }
 
-        if (preg_match('/<meta[^>]+(?:property|name)="og:image"[^>]+content="([^"]+)"/i', $html, $matches)) {
-            $image = $matches[1];
-        }
-
-        if (preg_match('/<meta[^>]+(?:name|property)="fediverse:creator"[^>]+content="([^"]+)"/i', $html, $matches)) {
-            $creator = trim($matches[1]);
+        if ($httpCode !== 200 && $title === '' && $image === '') {
+            return null;
         }
 
         $card = [
