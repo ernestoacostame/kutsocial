@@ -1,5 +1,5 @@
 {
-  "version": "2.1.104",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.104/kutsocial-v2.1.104.zip",
-  "changelog": "Replace X icon with chevron arrows on sidebar collapse button"
+  "version": "2.1.105",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.105/kutsocial-v2.1.105.zip",
+  "changelog": "Refresh timeline, cache, and link card immediately after editing a toot"
 }
