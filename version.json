@@ -1,5 +1,5 @@
 {
-  "version": "2.1.106",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.106/kutsocial-v2.1.106.zip",
-  "changelog": "Fix SSE PHP session lock and improve real-time timeline updates"
+  "version": "2.1.107",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.107/kutsocial-v2.1.107.zip",
+  "changelog": "Live-update relative toot timestamps without page reload"
 }
