@@ -132,8 +132,8 @@ $ver = htmlspecialchars(defined('KUTSOCIAL_VERSION') ? KUTSOCIAL_VERSION : '1.0.
                         </div>
                     </a>
                     <button type="button" id="m5-sidebar-toggle" class="m5-collapse-btn" onclick="toggleM5Sidebar()" title="Contraer / Expandir barra lateral">
-                        <span class="material-icons-outlined m5-icon-close">close</span>
-                        <span class="material-icons-outlined m5-icon-open">menu</span>
+                        <span class="material-icons-outlined m5-icon-close">chevron_left</span>
+                        <span class="material-icons-outlined m5-icon-open">chevron_right</span>
                     </button>
                 </div>
 
