@@ -120,6 +120,23 @@ function formatRelativeTime(dateInput) {
     }
 }
 
+function updateRelativeTimes() {
+    document.querySelectorAll('.toot-time[data-created-at]').forEach(el => {
+        const raw = el.getAttribute('data-created-at');
+        if (!raw) return;
+        const next = formatRelativeTime(raw);
+        if (next && el.textContent !== next) {
+            el.textContent = next;
+        }
+    });
+}
+if (!window._ksRelTimeTimer) {
+    window._ksRelTimeTimer = setInterval(updateRelativeTimes, 30000);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') updateRelativeTimes();
+    });
+}
+
 async function dismissGroupedNotifications(commaIds, element) {
     if (!confirm('¿Estás seguro de que deseas eliminar estas notificaciones?')) return;
     const ids = commaIds.split(',');
@@ -1452,7 +1469,7 @@ function createThreadTootElement(toot, isMain = false) {
                         ${toot.visibility === 'direct' ? `<span class="badge-direct">MENSAJE PRIVADO</span>` : ''}
                         ${toot.visibility === 'private' ? `<span class="badge-private">SOLO SEGUIDORES</span>` : ''}
                     </a>
-                    <a href="/users/${toot.account.username || 'iam'}/statuses/${toot.id}" class="toot-time clickable-actor" onclick="event.preventDefault(); event.stopPropagation(); openCardThreadFromEl(this)" title="${absoluteDateStr}">${relativeDateStr}</a>${toot.edited_at ? `<button type="button" class="toot-edited-badge" onclick="event.preventDefault(); event.stopPropagation(); openStatusHistoryModalFromEl(this)" title="${__('toot_view_history', 'Ver historial de ediciones')}" style="width: auto !important; min-width: 0; background: none; border: none; padding: 0; margin: 0 0 0 6px !important; box-shadow: none !important; color: var(--text-muted); font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; opacity: 0.85;"><span class="material-icons-outlined" style="font-size: 13px;">edit</span>${__('toot_edited', 'Editado')}</button>` : ''}
+                    <a href="/users/${toot.account.username || 'iam'}/statuses/${toot.id}" class="toot-time clickable-actor" data-created-at="${escapeHtml(String(toot.created_at || ''))}" onclick="event.preventDefault(); event.stopPropagation(); openCardThreadFromEl(this)" title="${absoluteDateStr}">${relativeDateStr}</a>${toot.edited_at ? `<button type="button" class="toot-edited-badge" onclick="event.preventDefault(); event.stopPropagation(); openStatusHistoryModalFromEl(this)" title="${__('toot_view_history', 'Ver historial de ediciones')}" style="width: auto !important; min-width: 0; background: none; border: none; padding: 0; margin: 0 0 0 6px !important; box-shadow: none !important; color: var(--text-muted); font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; opacity: 0.85;"><span class="material-icons-outlined" style="font-size: 13px;">edit</span>${__('toot_edited', 'Editado')}</button>` : ''}
                 </div>
                 ${contentHTML}
                 ${mediaHTML}
