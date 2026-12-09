@@ -1,5 +1,5 @@
 {
-  "version": "2.1.103",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.103/kutsocial-v2.1.103.zip",
-  "changelog": "Support youtu.be short URLs and safe redirects in link preview cards"
+  "version": "2.1.104",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.104/kutsocial-v2.1.104.zip",
+  "changelog": "Replace X icon with chevron arrows on sidebar collapse button"
 }
