@@ -1027,8 +1027,28 @@ function startStreaming() {
     });
 
     eventSource.onerror = (e) => {
-        console.log("Conexión SSE interrumpida. Reintentando...");
+        if (eventSource && eventSource.readyState === EventSource.CLOSED) {
+            setTimeout(() => {
+                if (document.visibilityState === 'visible' && document.getElementById('tab-feed')) {
+                    startStreaming();
+                }
+            }, 3000);
+        }
     };
+
+    if (!window._ksVisibilityBound) {
+        window._ksVisibilityBound = true;
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && document.getElementById('tab-feed')) {
+                if (typeof loadTimeline === 'function' && currentTimeline !== 'thread-view') {
+                    loadTimeline(false);
+                }
+                if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
+                    startStreaming();
+                }
+            }
+        });
+    }
 }
 
 function updateTimelineScrollTopUI() {

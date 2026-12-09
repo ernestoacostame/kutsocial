@@ -3345,6 +3345,11 @@ HTML;
         $currUser = self::getAuthenticatedAccount();
         $currUserId = $currUser ? (int)$currUser['id'] : null;
 
+        // Liberar el bloqueo de sesión PHP de inmediato para no bloquear otras peticiones durante el SSE
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
         $whereClauses = [
             "s.account_id = ?",
             "(s.content != '' OR s.reblog_of_id IS NOT NULL OR (s.media_attachments IS NOT NULL AND s.media_attachments != '' AND s.media_attachments != '[]'))"
@@ -3826,6 +3831,11 @@ HTML;
 
         $currUser = self::getAuthenticatedAccount();
         $currUserId = $currUser ? (int)$currUser['id'] : null;
+
+        // Liberar el bloqueo de sesión PHP de inmediato para no bloquear otras peticiones durante el SSE
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
 
         $timeline = self::formatStatusesBatch($rows, $currUserId);
 
@@ -4422,6 +4432,11 @@ HTML;
         $currUser = self::getAuthenticatedAccount();
         $currUserId = $currUser ? (int)$currUser['id'] : null;
 
+        // Liberar el bloqueo de sesión PHP de inmediato para no bloquear otras peticiones durante el SSE
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
         $whereClauses = ["s.id > ?"];
         $queryParams = [0]; // Reemplazado por $lastId en cada ciclo
 
@@ -4472,7 +4487,7 @@ HTML;
 
         $whereSql = implode(" AND ", $whereClauses);
 
-        $lastId = (int)($_GET['since_id'] ?? 0);
+        $lastId = (int)($_SERVER['HTTP_LAST_EVENT_ID'] ?? $_GET['since_id'] ?? 0);
         if ($lastId <= 0) {
             $db = Database::connect();
             $stmt = $db->query("SELECT MAX(id) FROM statuses");
@@ -4492,8 +4507,8 @@ HTML;
 
             $stmt = $db->prepare("
                 SELECT s.id as status_id, s.uri as status_uri, s.content as status_content, 
-                       s.visibility as status_visibility, s.created_at as status_created_at, 
-                       s.in_reply_to_id, s.sensitive, s.spoiler_text, s.media_attachments,
+                       s.visibility as status_visibility, s.created_at as status_created_at, s.edited_at,
+                       s.in_reply_to_id, s.in_reply_to_account_id, s.reblog_of_id, s.sensitive, s.spoiler_text, s.media_attachments, s.card, s.emojis,
                        a.id as account_id, a.username, a.domain, a.display_name, a.avatar, a.header,
                        a.avatar_description, a.header_description, a.note, a.created_at as account_created_at,
                        a.locked, a.discoverable
@@ -4512,6 +4527,7 @@ HTML;
 
             foreach ($newStatuses as $row) {
                 $statusFormatted = self::formatStatus($row, $currUserId);
+                echo "id: " . (int)$row['status_id'] . "\n";
                 echo "event: update\n";
                 echo "data: " . json_encode($statusFormatted, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n\n";
                 flush();
