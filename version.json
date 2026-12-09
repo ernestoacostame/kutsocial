@@ -1,5 +1,5 @@
 {
-  "version": "2.1.102",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.102/kutsocial-v2.1.102.zip",
-  "changelog": "Preserve OAuth2 state parameter in authorize flow for Moro and iOS clients"
+  "version": "2.1.103",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.103/kutsocial-v2.1.103.zip",
+  "changelog": "Support youtu.be short URLs and safe redirects in link preview cards"
 }
