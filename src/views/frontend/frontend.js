@@ -782,7 +782,7 @@ async function loadInstanceStats() {
     } catch (e) {}
 }
 
-async function loadTimeline(loadMore = false) {
+async function loadTimeline(loadMore = false, forceRefresh = false) {
     if (isLoadingToots) return;
     if (loadMore && !hasMoreToots) return;
 
@@ -847,7 +847,7 @@ async function loadTimeline(loadMore = false) {
         }
 
         // Si es refresco (no cambio de timeline) y no hay toots nuevos, salir silenciosamente
-        if (!loadMore && !isTimelineChange && toots.length > 0) {
+        if (!loadMore && !isTimelineChange && !forceRefresh && toots.length > 0) {
             const newestId = parseInt(toots[0].id);
             if (newestId <= lastId) {
                 isLoadingToots = false;
@@ -2129,7 +2129,12 @@ async function publishToot() {
             cancelComposerContext();
             
             if (editTootId) {
-                loadTimeline(false);
+                try { sessionStorage.removeItem('kutsocial_home_cache_v1'); } catch (e) {}
+                if (currentTimeline === 'thread-view' && activeThreadId && typeof viewTootThread === 'function') {
+                    viewTootThread(activeThreadId);
+                } else {
+                    loadTimeline(false, true);
+                }
             } else {
                 if (currentTimeline === 'home' || currentTimeline === 'public' || currentTimeline === 'local') {
                     const idInt = parseInt(newToot.id);

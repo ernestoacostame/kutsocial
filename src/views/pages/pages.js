@@ -816,7 +816,7 @@ async function loadInstanceStats() {
     } catch (e) {}
 }
 
-async function loadTimeline(loadMore = false) {
+async function loadTimeline(loadMore = false, forceRefresh = false) {
     if (isLoadingToots) return;
     if (loadMore && !hasMoreToots) return;
 
@@ -835,7 +835,7 @@ async function loadTimeline(loadMore = false) {
     if (!loadMore) {
         if (isTimelineChange) {
             let renderedFromCache = false;
-            if (currentTimeline === 'home') {
+            if (currentTimeline === 'home' && !forceRefresh) {
                 try {
                     const cachedRaw = sessionStorage.getItem('kutsocial_home_cache_v1');
                     if (cachedRaw) {
@@ -918,7 +918,7 @@ async function loadTimeline(loadMore = false) {
         }
 
         // Si es refresco (no cambio de timeline) y no hay toots nuevos, salir silenciosamente
-        if (!loadMore && !isTimelineChange && toots.length > 0) {
+        if (!loadMore && !isTimelineChange && !forceRefresh && toots.length > 0) {
             const newestId = parseInt(toots[0].id);
             if (newestId <= lastId) {
                 isLoadingToots = false;
@@ -959,7 +959,7 @@ async function loadTimeline(loadMore = false) {
         }
 
         if (!loadMore) {
-            if (currentTimeline === 'home') {
+            if (currentTimeline === 'home' && !forceRefresh) {
                 try {
                     sessionStorage.setItem('kutsocial_home_cache_v1', JSON.stringify({ key: homeFilterKey, toots: toots }));
                 } catch (e) {}
@@ -2311,8 +2311,11 @@ async function publishToot() {
             }
             
             if (editTootId) {
-                if (document.getElementById('tab-feed')) {
-                    loadTimeline(false);
+                try { sessionStorage.removeItem('kutsocial_home_cache_v1'); } catch (e) {}
+                if (currentTimeline === 'thread-view' && activeThreadId && typeof viewTootThread === 'function') {
+                    viewTootThread(activeThreadId);
+                } else if (document.getElementById('tab-feed')) {
+                    loadTimeline(false, true);
                 }
             } else {
                 if ((currentTimeline === 'home' || currentTimeline === 'public' || currentTimeline === 'local') && document.getElementById('tab-feed')) {

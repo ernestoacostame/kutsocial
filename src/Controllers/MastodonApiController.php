@@ -6782,10 +6782,14 @@ HTML;
 
         $stmt = $db->prepare("
             UPDATE statuses 
-            SET content = ?, sensitive = ?, spoiler_text = ?, media_attachments = ?, edited_at = ?
+            SET content = ?, sensitive = ?, spoiler_text = ?, media_attachments = ?, edited_at = ?, card = NULL
             WHERE id = ?
         ");
         $stmt->execute([$content, $sensitive, $spoilerText, $mediaJson, $editedAt, $id]);
+
+        if (empty($mediaAttachments)) {
+            \KutSocial\NotificationHelper::fetchAndSaveLinkCard($id, $content);
+        }
 
         $stmtFetch = $db->prepare("
             SELECT s.id as status_id, s.uri as status_uri, s.content as status_content, 
