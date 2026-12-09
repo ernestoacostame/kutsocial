@@ -5807,41 +5807,36 @@ HTML;
         $content = $content ?? '';
         $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
         $domain = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $serverHost = strtolower(explode(':', $domain)[0]);
         
         $mentions = [];
         
         // 1. Detect direct @username or @username@domain in text (for raw content / local posts)
-        preg_match_all('/@([a-zA-Z0-9_-]+)(?:@([a-zA-Z0-9.-]+))?/i', $content, $matches, PREG_SET_ORDER);
+        preg_match_all('/@([a-zA-Z0-9_.-]+)(?:@([a-zA-Z0-9.-]+))?/i', $content, $matches, PREG_SET_ORDER);
         
-        // 2. Also detect href="/users/username" or href="https://domain/users/username" inside tags
-        preg_match_all('/href="([^"]+)"[^>]*class="[^"]*mention[^"]*"/i', $content, $linkMatches, PREG_SET_ORDER);
+        // 2. Also detect <a> mention links regardless of attribute order (href vs class) or quote style
+        preg_match_all('/<a\b([^>]+)>/i', $content, $aTags, PREG_SET_ORDER);
         
         $accountsToLookup = [];
         
-        // Process plain text regex matches
-        foreach ($matches as $match) {
-            $mUsername = $match[1];
-            $mDomain = isset($match[2]) && !empty($match[2]) ? strtolower($match[2]) : null;
-            if ($mDomain !== null && strcasecmp($mDomain, $domain) === 0) {
-                $mDomain = null;
+        // Process HTML link matches first (they carry exact domain/url info)
+        foreach ($aTags as $aTag) {
+            $attrs = $aTag[1];
+            if (!preg_match('/\bclass=["\'][^"\']*\bmention\b[^"\']*["\']/i', $attrs)) {
+                continue;
             }
-            $key = $mUsername . ':' . ($mDomain ?: '');
-            $accountsToLookup[$key] = [
-                'username' => $mUsername,
-                'domain' => $mDomain
-            ];
-        }
-        
-        // Process HTML link matches (for remote HTML content)
-        foreach ($linkMatches as $lm) {
-            $url = htmlspecialchars_decode($lm[1], ENT_QUOTES);
+            if (!preg_match('/\bhref=["\']([^"\']+)["\']/i', $attrs, $hrefMatch)) {
+                continue;
+            }
+            $url = htmlspecialchars_decode($hrefMatch[1], ENT_QUOTES);
             $path = parse_url($url, PHP_URL_PATH);
             $host = parse_url($url, PHP_URL_HOST);
             
-            if ($path && preg_match('/^\/(?:users|@|u)\/([a-zA-Z0-9_-]+)$/i', $path, $pm)) {
+            if ($path && preg_match('/^\/(?:users\/|u\/|@\/?)([a-zA-Z0-9_.-]+)\/?$/i', $path, $pm)) {
                 $mUsername = $pm[1];
-                $mDomain = ($host && strcasecmp($host, $domain) !== 0) ? strtolower($host) : null;
-                $key = $mUsername . ':' . ($mDomain ?: '');
+                $mHost = $host ? strtolower($host) : null;
+                $mDomain = ($mHost && $mHost !== $serverHost) ? $mHost : null;
+                $key = strtolower($mUsername) . ':' . ($mDomain ?: '');
                 if (!isset($accountsToLookup[$key])) {
                     $accountsToLookup[$key] = [
                         'username' => $mUsername,
@@ -5851,25 +5846,63 @@ HTML;
             }
         }
         
+        // Process plain text regex matches
+        foreach ($matches as $match) {
+            $mUsername = $match[1];
+            $mDomain = isset($match[2]) && !empty($match[2]) ? strtolower($match[2]) : null;
+            if ($mDomain !== null && strtolower(explode(':', $mDomain)[0]) === $serverHost) {
+                $mDomain = null;
+            }
+            $key = strtolower($mUsername) . ':' . ($mDomain ?: '');
+            // If we already matched this username with a specific domain from an <a> tag, don't add a duplicate domainless entry
+            if ($mDomain === null) {
+                $hasDomainMatch = false;
+                $prefix = strtolower($mUsername) . ':';
+                foreach ($accountsToLookup as $existingKey => $_) {
+                    if (strpos($existingKey, $prefix) === 0) {
+                        $hasDomainMatch = true;
+                        break;
+                    }
+                }
+                if ($hasDomainMatch) {
+                    continue;
+                }
+            }
+            if (!isset($accountsToLookup[$key])) {
+                $accountsToLookup[$key] = [
+                    'username' => $mUsername,
+                    'domain' => $mDomain
+                ];
+            }
+        }
+        
         // Lookup all accounts in the database and construct Mastodon Mention object
+        $seenAccountIds = [];
         foreach ($accountsToLookup as $lookup) {
             $username = $lookup['username'];
             $domainVal = $lookup['domain'];
             
             $acc = self::resolveMentionAccount($db, $username, $domainVal);
             if ($acc) {
+                $accId = (string)$acc['id'];
+                if (isset($seenAccountIds[$accId])) {
+                    continue;
+                }
+                $seenAccountIds[$accId] = true;
+
+                $accDomain = !empty($acc['domain']) ? $acc['domain'] : null;
                 $mActorUrl = !empty($acc['url'])
                     ? (string)$acc['url']
-                    : ($acc['domain']
-                        ? "https://{$acc['domain']}/users/{$acc['username']}"
+                    : ($accDomain
+                        ? "https://{$accDomain}/users/{$acc['username']}"
                         : "$proto://$domain/users/{$acc['username']}");
                 
-                $mentionAcct = $acc['domain']
-                    ? "{$acc['username']}@{$acc['domain']}"
+                $mentionAcct = $accDomain
+                    ? "{$acc['username']}@{$accDomain}"
                     : $acc['username'];
                     
                 $mentions[] = [
-                    'id' => (string)$acc['id'],
+                    'id' => $accId,
                     'username' => $acc['username'],
                     'acct' => $mentionAcct,
                     'url' => $mActorUrl
@@ -5894,21 +5927,25 @@ HTML;
      * Si no se indica dominio y no existe localmente, busca la cuenta remota conocida en accounts.
      */
     private static function resolveMentionAccount(\PDO $db, string $username, ?string $domain): ?array {
+        $serverHost = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? 'localhost')[0]);
         if ($domain !== null && $domain !== '') {
-            $stmt = $db->prepare("SELECT id, username, domain, url FROM accounts WHERE LOWER(username) = LOWER(?) AND LOWER(domain) = LOWER(?) LIMIT 1");
-            $stmt->execute([$username, $domain]);
-            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
-            return $row ?: null;
+            $domainHost = strtolower(explode(':', $domain)[0]);
+            if ($domainHost !== $serverHost) {
+                $stmt = $db->prepare("SELECT id, username, domain, url FROM accounts WHERE LOWER(username) = LOWER(?) AND LOWER(domain) = LOWER(?) LIMIT 1");
+                $stmt->execute([$username, $domain]);
+                $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+                return $row ?: null;
+            }
         }
 
-        $stmtLocal = $db->prepare("SELECT id, username, domain, url FROM accounts WHERE LOWER(username) = LOWER(?) AND domain IS NULL LIMIT 1");
+        $stmtLocal = $db->prepare("SELECT id, username, domain, url FROM accounts WHERE LOWER(username) = LOWER(?) AND (domain IS NULL OR domain = '') LIMIT 1");
         $stmtLocal->execute([$username]);
         $local = $stmtLocal->fetch(\PDO::FETCH_ASSOC);
         if ($local) {
             return $local;
         }
 
-        $stmtRemote = $db->prepare("SELECT id, username, domain, url FROM accounts WHERE LOWER(username) = LOWER(?) AND domain IS NOT NULL ORDER BY id DESC LIMIT 1");
+        $stmtRemote = $db->prepare("SELECT id, username, domain, url FROM accounts WHERE LOWER(username) = LOWER(?) AND domain IS NOT NULL AND domain != '' ORDER BY id DESC LIMIT 1");
         $stmtRemote->execute([$username]);
         $remote = $stmtRemote->fetch(\PDO::FETCH_ASSOC);
         return $remote ?: null;
