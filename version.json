@@ -1,5 +1,5 @@
 {
-  "version": "2.1.109",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.109/kutsocial-v2.1.109.zip",
-  "changelog": "Add 15s since_id timeline polling fallback and reduce SSE worker hold"
+  "version": "2.1.110",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.110/kutsocial-v2.1.110.zip",
+  "changelog": "Fix Mastodon status mentions extraction for /@user URLs, attribute order, and local host matching"
 }
