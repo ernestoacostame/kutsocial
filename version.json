@@ -1,5 +1,5 @@
 {
-  "version": "2.1.110",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.110/kutsocial-v2.1.110.zip",
-  "changelog": "Fix Mastodon status mentions extraction for /@user URLs, attribute order, and local host matching"
+  "version": "2.1.111",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.111/kutsocial-v2.1.111.zip",
+  "changelog": "Resolve remote thread context synchronously when empty, widen HTTP signature Date window to 12h, and normalize actor/keyOwner comparison"
 }
