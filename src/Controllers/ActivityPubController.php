@@ -1533,11 +1533,11 @@ XML;
             }
         }
 
-        // Validar ventana de tiempo en Date (±300 segundos)
+        // Validar ventana de tiempo en Date (±12 horas, estándar Mastodon para reintentos)
         $dateVal = $headersLower['date'] ?? $_SERVER['HTTP_DATE'] ?? '';
         $dateTs = $dateVal !== '' ? strtotime($dateVal) : false;
-        if ($dateTs === false || abs(time() - $dateTs) > 300) {
-            self::log("verifyHttpSignature: Cabecera Date ausente, inválida o fuera de ventana (±300s): '$dateVal'");
+        if ($dateTs === false || abs(time() - $dateTs) > 43200) {
+            self::log("verifyHttpSignature: Cabecera Date ausente, inválida o fuera de ventana (±12h): '$dateVal'");
             return false;
         }
 
@@ -1608,7 +1608,7 @@ XML;
         if (is_array($activity) && !empty($activity['actor']) && $keyOwner) {
             $actActor = is_array($activity['actor']) ? ($activity['actor']['id'] ?? '') : (string)$activity['actor'];
             $actType = (string)($activity['type'] ?? '');
-            if ($actActor !== '' && $keyOwner !== $actActor && $actType !== 'Announce') {
+            if ($actActor !== '' && strcasecmp(rtrim($keyOwner, '/'), rtrim($actActor, '/')) !== 0 && $actType !== 'Announce') {
                 self::log("verifyHttpSignature: Owner de clave ('$keyOwner') no coincide con actor ('$actActor')");
                 return false;
             }
