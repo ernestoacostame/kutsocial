@@ -1,5 +1,5 @@
 {
-  "version": "2.1.112",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.112/kutsocial-v2.1.112.zip",
-  "changelog": "Federate ActivityPub Like and Undo(Like) on favourite/unfavourite"
+  "version": "2.1.113",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.113/kutsocial-v2.1.113.zip",
+  "changelog": "Federate ActivityPub Announce and Undo(Announce) on reblog/unreblog"
 }
