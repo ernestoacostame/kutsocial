@@ -6993,9 +6993,10 @@ HTML;
         $id = (int)$params['id'];
         $db = Database::connect();
 
-        $stmtCheck = $db->prepare("SELECT 1 FROM statuses WHERE id = ?");
+        $stmtCheck = $db->prepare("SELECT s.uri, a.domain, a.inbox_url FROM statuses s JOIN accounts a ON s.account_id = a.id WHERE s.id = ? LIMIT 1");
         $stmtCheck->execute([$id]);
-        if (!$stmtCheck->fetchColumn()) {
+        $stInfo = $stmtCheck->fetch(\PDO::FETCH_ASSOC);
+        if (!$stInfo) {
             Router::json(['error' => 'Status no encontrado'], 404);
             return;
         }
@@ -7004,6 +7005,22 @@ HTML;
         $stmt->execute([$account['id'], $id]);
 
         \KutSocial\NotificationHelper::notifyFavourite((int)$id, (int)$account['id']);
+
+        // Federar Like hacia la instancia remota si el estado es remoto
+        if (!empty($stInfo['domain']) && !empty($stInfo['inbox_url']) && !empty($stInfo['uri'])) {
+            $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
+            $domain = $_SERVER['HTTP_HOST'] ?? 'localhost';
+            $actorUrl = "$proto://$domain/users/{$account['username']}";
+            $likeActivity = [
+                '@context' => 'https://www.w3.org/ns/activitystreams',
+                'id' => "$actorUrl/likes/" . md5((string)$stInfo['uri']),
+                'type' => 'Like',
+                'actor' => $actorUrl,
+                'object' => $stInfo['uri'],
+            ];
+            \KutSocial\Queue::enqueue('Like', $likeActivity, $stInfo['inbox_url']);
+            \KutSocial\Queue::triggerAsync($domain);
+        }
 
         $row = self::fetchStatusRow($db, $id);
         Router::json(self::formatStatus($row, (int)$account['id']));
@@ -7019,11 +7036,34 @@ HTML;
         $id = (int)$params['id'];
         $db = Database::connect();
 
-        $stmt = $db->prepare("DELETE FROM favourites WHERE account_id = ? AND status_id = ?");
-        $stmt->execute([$account['id'], $id]);
+        $stmtCheck = $db->prepare("SELECT s.uri, a.domain, a.inbox_url FROM statuses s JOIN accounts a ON s.account_id = a.id WHERE s.id = ? LIMIT 1");
+        $stmtCheck->execute([$id]);
+        $stInfo = $stmtCheck->fetch(\PDO::FETCH_ASSOC);
 
         $stmt = $db->prepare("DELETE FROM favourites WHERE account_id = ? AND status_id = ?");
         $stmt->execute([$account['id'], $id]);
+
+        // Federar Undo(Like) hacia la instancia remota si el estado es remoto
+        if ($stInfo && !empty($stInfo['domain']) && !empty($stInfo['inbox_url']) && !empty($stInfo['uri'])) {
+            $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
+            $domain = $_SERVER['HTTP_HOST'] ?? 'localhost';
+            $actorUrl = "$proto://$domain/users/{$account['username']}";
+            $likeId = "$actorUrl/likes/" . md5((string)$stInfo['uri']);
+            $undoActivity = [
+                '@context' => 'https://www.w3.org/ns/activitystreams',
+                'id' => "$actorUrl/undo-likes/" . md5((string)$stInfo['uri']) . '_' . time(),
+                'type' => 'Undo',
+                'actor' => $actorUrl,
+                'object' => [
+                    'id' => $likeId,
+                    'type' => 'Like',
+                    'actor' => $actorUrl,
+                    'object' => $stInfo['uri'],
+                ],
+            ];
+            \KutSocial\Queue::enqueue('Undo', $undoActivity, $stInfo['inbox_url']);
+            \KutSocial\Queue::triggerAsync($domain);
+        }
 
         $row = self::fetchStatusRow($db, $id);
         Router::json(self::formatStatus($row, (int)$account['id']));
