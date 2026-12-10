@@ -6461,24 +6461,34 @@ HTML;
                 \KutSocial\Controllers\ActivityPubController::resolveDescendantsForStatus($id);
             } catch (\Throwable $e) {}
         } else {
-            // Diferir la resolución remota de ancestros/descendientes tras responder (con cooldown de 5 min)
+            // Si aún no hay respuestas locales y el cooldown de 5 min expiró, resolver de forma síncrona para mostrarlas al abrir el hilo
             $shouldResolveRemote = !file_exists($ctxLockFile) || (time() - (int)@filemtime($ctxLockFile) >= 300);
             if ($shouldResolveRemote) {
                 if (!is_dir($ctxCacheDir)) {
                     @mkdir($ctxCacheDir, 0755, true);
                 }
                 @touch($ctxLockFile);
-                register_shutdown_function(function() use ($id) {
-                    if (function_exists('fastcgi_finish_request')) {
-                        @fastcgi_finish_request();
-                    }
+                $stmtHasDesc = $db->prepare("SELECT 1 FROM statuses WHERE in_reply_to_id = ? LIMIT 1");
+                $stmtHasDesc->execute([$id]);
+                $hasLocalDesc = (bool)$stmtHasDesc->fetchColumn();
+                if (!$hasLocalDesc) {
                     try {
                         \KutSocial\Controllers\ActivityPubController::resolveAncestorsForStatus($id);
                         \KutSocial\Controllers\ActivityPubController::resolveDescendantsForStatus($id);
-                    } catch (\Throwable $e) {
-                        // Silenciar errores en resolución asíncrona
-                    }
-                });
+                    } catch (\Throwable $e) {}
+                } else {
+                    register_shutdown_function(function() use ($id) {
+                        if (function_exists('fastcgi_finish_request')) {
+                            @fastcgi_finish_request();
+                        }
+                        try {
+                            \KutSocial\Controllers\ActivityPubController::resolveAncestorsForStatus($id);
+                            \KutSocial\Controllers\ActivityPubController::resolveDescendantsForStatus($id);
+                        } catch (\Throwable $e) {
+                            // Silenciar errores en resolución asíncrona
+                        }
+                    });
+                }
             }
         }
 
