@@ -9641,7 +9641,7 @@ HTML;
         $db = Database::connect();
         
         // Verificar que el status existe
-        $stmt = $db->prepare("SELECT id, visibility FROM statuses WHERE id = ? LIMIT 1");
+        $stmt = $db->prepare("SELECT s.id, s.visibility, s.uri, a.domain, a.inbox_url FROM statuses s JOIN accounts a ON s.account_id = a.id WHERE s.id = ? LIMIT 1");
         $stmt->execute([$id]);
         $orig = $stmt->fetch();
         if (!$orig) {
@@ -9669,6 +9669,45 @@ HTML;
             $newId = Database::lastInsertId($db, 'statuses');
 
             \KutSocial\NotificationHelper::notifyReblog((int)$id, (int)$account['id']);
+
+            // Federar Announce hacia el autor remoto (si aplica) y seguidores remotos
+            if (!empty($orig['uri'])) {
+                $actorUrl = "$proto://$domain/users/{$account['username']}";
+                $announceActivity = [
+                    '@context' => 'https://www.w3.org/ns/activitystreams',
+                    'id' => $uri,
+                    'type' => 'Announce',
+                    'actor' => $actorUrl,
+                    'published' => gmdate('c'),
+                    'to' => ['https://www.w3.org/ns/activitystreams#Public'],
+                    'cc' => ["$actorUrl/followers"],
+                    'object' => $orig['uri'],
+                ];
+                $inboxes = [];
+                if (!empty($orig['domain']) && !empty($orig['inbox_url'])) {
+                    $inboxes[$orig['inbox_url']] = true;
+                }
+                if (($orig['visibility'] ?? 'public') === 'public') {
+                    $stmtFoll = $db->prepare("
+                        SELECT DISTINCT COALESCE(NULLIF(a.shared_inbox_url, ''), a.inbox_url) AS target_inbox
+                        FROM follows f
+                        JOIN accounts a ON f.account_id = a.id
+                        WHERE f.target_account_id = ? AND f.status = 'accepted'
+                          AND a.domain IS NOT NULL AND a.domain != ''
+                          AND COALESCE(NULLIF(a.shared_inbox_url, ''), a.inbox_url) != ''
+                    ");
+                    $stmtFoll->execute([$account['id']]);
+                    foreach ($stmtFoll->fetchAll(\PDO::FETCH_COLUMN) as $fInbox) {
+                        $inboxes[$fInbox] = true;
+                    }
+                }
+                foreach (array_keys($inboxes) as $targetInbox) {
+                    \KutSocial\Queue::enqueue('Announce', $announceActivity, $targetInbox);
+                }
+                if (!empty($inboxes)) {
+                    \KutSocial\Queue::triggerAsync($domain);
+                }
+            }
         }
 
         $row = self::fetchStatusRow($db, (int)$newId);
@@ -9709,9 +9748,37 @@ HTML;
         $id = (int)$params['id'];
         $db = Database::connect();
 
+        $stmtOrig = $db->prepare("SELECT s.uri, a.domain, a.inbox_url FROM statuses s JOIN accounts a ON s.account_id = a.id WHERE s.id = ? LIMIT 1");
+        $stmtOrig->execute([$id]);
+        $orig = $stmtOrig->fetch(\PDO::FETCH_ASSOC);
+
+        $stmtRebUri = $db->prepare("SELECT uri FROM statuses WHERE account_id = ? AND reblog_of_id = ? LIMIT 1");
+        $stmtRebUri->execute([$account['id'], $id]);
+        $reblogUri = $stmtRebUri->fetchColumn();
+
         // Eliminar el reblog (retoot simple o cita)
         $stmtDel = $db->prepare("DELETE FROM statuses WHERE account_id = ? AND reblog_of_id = ?");
         $stmtDel->execute([$account['id'], $id]);
+
+        if ($orig && !empty($orig['domain']) && !empty($orig['inbox_url']) && !empty($orig['uri']) && !empty($reblogUri)) {
+            $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
+            $domain = $_SERVER['HTTP_HOST'] ?? 'localhost';
+            $actorUrl = "$proto://$domain/users/{$account['username']}";
+            $undoActivity = [
+                '@context' => 'https://www.w3.org/ns/activitystreams',
+                'id' => "$actorUrl/undo-announces/" . md5((string)$reblogUri) . '_' . time(),
+                'type' => 'Undo',
+                'actor' => $actorUrl,
+                'object' => [
+                    'id' => $reblogUri,
+                    'type' => 'Announce',
+                    'actor' => $actorUrl,
+                    'object' => $orig['uri'],
+                ],
+            ];
+            \KutSocial\Queue::enqueue('Undo', $undoActivity, $orig['inbox_url']);
+            \KutSocial\Queue::triggerAsync($domain);
+        }
 
         // Retornar el status original formateado
         $row = self::fetchStatusRow($db, $id);
