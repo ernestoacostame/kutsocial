@@ -1,5 +1,5 @@
 {
-  "version": "2.1.114",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.114/kutsocial-v2.1.114.zip",
-  "changelog": "Fix sticky composer top-left corner on scroll and update icons/favicon"
+  "version": "2.1.115",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.115/kutsocial-v2.1.115.zip",
+  "changelog": "Fix reblogStatus SQL error on public posts (shared_inbox_url) and isolate Announce federation errors"
 }
