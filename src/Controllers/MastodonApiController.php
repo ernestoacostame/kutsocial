@@ -9672,40 +9672,44 @@ HTML;
 
             // Federar Announce hacia el autor remoto (si aplica) y seguidores remotos
             if (!empty($orig['uri'])) {
-                $actorUrl = "$proto://$domain/users/{$account['username']}";
-                $announceActivity = [
-                    '@context' => 'https://www.w3.org/ns/activitystreams',
-                    'id' => $uri,
-                    'type' => 'Announce',
-                    'actor' => $actorUrl,
-                    'published' => gmdate('c'),
-                    'to' => ['https://www.w3.org/ns/activitystreams#Public'],
-                    'cc' => ["$actorUrl/followers"],
-                    'object' => $orig['uri'],
-                ];
-                $inboxes = [];
-                if (!empty($orig['domain']) && !empty($orig['inbox_url'])) {
-                    $inboxes[$orig['inbox_url']] = true;
-                }
-                if (($orig['visibility'] ?? 'public') === 'public') {
-                    $stmtFoll = $db->prepare("
-                        SELECT DISTINCT COALESCE(NULLIF(a.shared_inbox_url, ''), a.inbox_url) AS target_inbox
-                        FROM follows f
-                        JOIN accounts a ON f.account_id = a.id
-                        WHERE f.target_account_id = ? AND f.status = 'accepted'
-                          AND a.domain IS NOT NULL AND a.domain != ''
-                          AND COALESCE(NULLIF(a.shared_inbox_url, ''), a.inbox_url) != ''
-                    ");
-                    $stmtFoll->execute([$account['id']]);
-                    foreach ($stmtFoll->fetchAll(\PDO::FETCH_COLUMN) as $fInbox) {
-                        $inboxes[$fInbox] = true;
+                try {
+                    $actorUrl = "$proto://$domain/users/{$account['username']}";
+                    $announceActivity = [
+                        '@context' => 'https://www.w3.org/ns/activitystreams',
+                        'id' => $uri,
+                        'type' => 'Announce',
+                        'actor' => $actorUrl,
+                        'published' => gmdate('c'),
+                        'to' => ['https://www.w3.org/ns/activitystreams#Public'],
+                        'cc' => ["$actorUrl/followers"],
+                        'object' => $orig['uri'],
+                    ];
+                    $inboxes = [];
+                    if (!empty($orig['domain']) && !empty($orig['inbox_url'])) {
+                        $inboxes[$orig['inbox_url']] = true;
                     }
-                }
-                foreach (array_keys($inboxes) as $targetInbox) {
-                    \KutSocial\Queue::enqueue('Announce', $announceActivity, $targetInbox);
-                }
-                if (!empty($inboxes)) {
-                    \KutSocial\Queue::triggerAsync($domain);
+                    if (($orig['visibility'] ?? 'public') === 'public') {
+                        $stmtFoll = $db->prepare("
+                            SELECT DISTINCT a.inbox_url AS target_inbox
+                            FROM follows f
+                            JOIN accounts a ON f.account_id = a.id
+                            WHERE f.target_account_id = ? AND f.status = 'accepted'
+                              AND a.domain IS NOT NULL AND a.domain != ''
+                              AND a.inbox_url IS NOT NULL AND a.inbox_url != ''
+                        ");
+                        $stmtFoll->execute([$account['id']]);
+                        foreach ($stmtFoll->fetchAll(\PDO::FETCH_COLUMN) as $fInbox) {
+                            $inboxes[$fInbox] = true;
+                        }
+                    }
+                    foreach (array_keys($inboxes) as $targetInbox) {
+                        \KutSocial\Queue::enqueue('Announce', $announceActivity, $targetInbox);
+                    }
+                    if (!empty($inboxes)) {
+                        \KutSocial\Queue::triggerAsync($domain);
+                    }
+                } catch (\Throwable $e) {
+                    error_log('reblogStatus federation error: ' . $e->getMessage());
                 }
             }
         }
