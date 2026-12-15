@@ -227,6 +227,14 @@ window.addEventListener('DOMContentLoaded', () => {
 
         // Drag & Drop en el textarea/composer-card
         const composerCard = document.querySelector('#tab-feed .composer-card');
+        if (composerCard) {
+            const updateStickyCorner = () => {
+                const stuck = composerCard.getBoundingClientRect().top <= 1 && window.scrollY > 4;
+                composerCard.classList.toggle('is-stuck', stuck);
+            };
+            window.addEventListener('scroll', updateStickyCorner, { passive: true });
+            updateStickyCorner();
+        }
         const dragTarget = composerCard || textarea;
         
         const ensureFloatingForMedia = () => {

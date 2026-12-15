@@ -1,5 +1,5 @@
 {
-  "version": "2.1.113",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.113/kutsocial-v2.1.113.zip",
-  "changelog": "Federate ActivityPub Announce and Undo(Announce) on reblog/unreblog"
+  "version": "2.1.114",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.114/kutsocial-v2.1.114.zip",
+  "changelog": "Fix sticky composer top-left corner on scroll and update icons/favicon"
 }

@@ -501,6 +501,10 @@ html[data-ui-theme="mastodon"] #tab-feed > .composer-card {
     backdrop-filter: blur(16px);
 }
 
+html[data-ui-theme="mastodon"] #tab-feed > .composer-card.is-stuck {
+    border-radius: 0;
+}
+
 html[data-ui-theme="mastodon"] .composer-card {
     background: transparent;
     backdrop-filter: none;
