@@ -114,3 +114,32 @@ Valida y recarga Nginx:
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
 ```
+
+---
+
+## 5. Dependencias del sistema en el servidor (Backups y Vídeo)
+
+El binario `kutsocial` es autocontenido para la web, ActivityPub y SQLite, pero si usas **backups desde el panel** o **transcodificación de vídeo**, el servidor donde corre el binario debe tener instaladas estas utilidades en el `PATH` del sistema:
+
+- **Transcodificación de vídeo (`ffmpeg`)**: convierte vídeos subidos a MP4/H.264 compatible con navegadores.
+- **Backups de PostgreSQL (`pg_dump`)**: requerido si `db_driver` es `"pgsql"`.
+- **Backups de MariaDB / MySQL (`mysqldump`)**: requerido si `db_driver` es `"mysql"`.
+- **Backups de SQLite**: no requiere herramientas externas (el binario copia el archivo `.db` directamente).
+
+En **Debian / Ubuntu**, instala lo que corresponda a tu motor de base de datos:
+
+```bash
+# Vídeo + cliente PostgreSQL (si usas PostgreSQL)
+sudo apt update
+sudo apt install -y ffmpeg postgresql-client
+
+# O si usas MariaDB / MySQL en lugar de PostgreSQL:
+sudo apt install -y ffmpeg mariadb-client
+```
+
+Verifica que los binarios estén disponibles para el usuario del servicio (`www-data` / `systemd`):
+
+```bash
+which ffmpeg pg_dump mysqldump
+ffmpeg -version | head -n 1
+```
