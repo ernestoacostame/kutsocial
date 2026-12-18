@@ -92,6 +92,25 @@
             <div class="form-group"><label>SMTP Contraseña</label><input type="password" name="smtp_pass" value="{{.UserObj.SMTPPass}}"></div>
           </div>
           <div class="form-group"><label>Dominios de atribución (fediverse:creator)</label><textarea name="attribution_domains" rows="2">{{.UserObj.AttributionDomains}}</textarea></div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:1rem">Meta tag: <code>&lt;meta name="fediverse:creator" content="@{{.User}}@{{.Domain}}"&gt;</code></div>
+          <div class="form-group">
+            <label>Elementos visibles en la barra lateral</label>
+            <div style="display:flex;flex-wrap:wrap;gap:0.65rem 1.25rem;margin-top:0.35rem;font-size:0.86rem">
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="home" checked> Inicio</label>
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="catchup" checked> Catchup</label>
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="local" checked> Local</label>
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="public" checked> Público</label>
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="notifications" checked> Notificaciones</label>
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="bookmarks" checked> Marcadores</label>
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="direct" checked> Mensajes</label>
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="lists" checked> Listas</label>
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="collections" checked> Colecciones</label>
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="hashtags" checked> Hashtags</label>
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="profile" checked> Perfil</label>
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="settings" checked> Ajustes</label>
+              <label><input type="checkbox" name="sidebar_nav_items[]" value="admin" checked> Admin</label>
+            </div>
+          </div>
           <button type="submit" class="btn-primary">Guardar configuración</button>
         </form>
       </div>

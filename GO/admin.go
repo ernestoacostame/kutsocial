@@ -198,6 +198,11 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			_ = app.store.UpsertOption("max_toot_chars", r.FormValue("max_toot_chars"))
 			_ = app.store.UpsertOption("giphy_api_key", r.FormValue("giphy_api_key"))
 			_ = app.store.UpsertOption("update_github_token", r.FormValue("update_github_token"))
+			if navItems := r.Form["sidebar_nav_items[]"]; len(navItems) > 0 {
+				if nb, err := json.Marshal(navItems); err == nil {
+					_ = app.store.UpsertOption("sidebar_nav_items", string(nb))
+				}
+			}
 			emNotif := 0
 			if r.FormValue("email_notifications") == "1" {
 				emNotif = 1
@@ -540,6 +545,7 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		"CSRF":          app.generateCSRF(user),
 		"Version":       appVersion,
 		"DBEngine":      strings.ToUpper(app.cfg.DBDriver),
+		"Domain":        app.cfg.Domain,
 		"SiteTitle":     siteTitle,
 		"SiteDesc":      app.store.GetOption("site_description", "Instancia KutSocial"),
 		"SiteLang":      app.store.GetOption("site_language", "es"),

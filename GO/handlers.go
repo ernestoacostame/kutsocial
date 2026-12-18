@@ -134,8 +134,10 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		app.handleHostMeta(w, r)
 	case p == "/.well-known/nodeinfo":
 		app.handleNodeInfoWellKnown(w, r)
-	case p == "/nodeinfo/2.0" || p == "/nodeinfo/2.0.json" || p == "/nodeinfo/2.1" || p == "/nodeinfo/2.1.json":
+	case p == "/nodeinfo/2.0" || p == "/nodeinfo/2.0.json":
 		app.handleNodeInfo20(w, r)
+	case p == "/nodeinfo/2.1" || p == "/nodeinfo/2.1.json":
+		app.handleNodeInfo21(w, r)
 	case strings.HasPrefix(p, "/users/"):
 		segs := strings.Split(strings.Trim(p, "/"), "/")
 		if len(segs) == 2 {
@@ -146,8 +148,8 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			app.handleInbox(w, r, segs[1])
 			return
 		}
-		if len(segs) == 3 && segs[1] != "" && segs[2] == "statuses" {
-			http.NotFound(w, r)
+		if len(segs) == 3 && (segs[2] == "outbox" || segs[2] == "followers" || segs[2] == "following") {
+			app.handleAPCollection(w, r, segs[1], segs[2])
 			return
 		}
 		if len(segs) == 4 && segs[2] == "statuses" {

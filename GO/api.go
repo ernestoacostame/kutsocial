@@ -189,7 +189,20 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 	case p == "/api/v1/accounts/lookup":
 		acct := strings.TrimPrefix(r.URL.Query().Get("acct"), "@")
-		acc, err := app.store.GetAccountByUsername(acct, "")
+		var acc *Account
+		var err error
+		if strings.Contains(acct, "@") {
+			parts := strings.SplitN(acct, "@", 2)
+			if strings.EqualFold(parts[1], app.cfg.Domain) {
+				acc, err = app.store.GetAccountByUsername(parts[0], "")
+			} else if r.URL.Query().Get("skip_webfinger") != "true" {
+				acc, err = app.resolveRemoteActor(acct)
+			} else {
+				acc, err = app.store.GetAccountByUsername(parts[0], parts[1])
+			}
+		} else {
+			acc, err = app.store.GetAccountByUsername(acct, "")
+		}
 		if err != nil {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "Record not found"})
 			return
@@ -207,10 +220,18 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case p == "/api/v1/timelines/public" || p == "/api/v1/timelines/home":
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 		localOnly := r.URL.Query().Get("local") == "true"
+		viewer := app.currentAPIAccount(r)
+		var viewerID int64
+		if viewer != nil {
+			viewerID = viewer.ID
+		}
 		items, err := app.store.GetTimeline(localOnly, 0, limit)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
+		}
+		for i := range items {
+			app.store.HydrateStatus(viewerID, &items[i])
 		}
 		writeJSON(w, http.StatusOK, items)
 
@@ -256,7 +277,31 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, items)
 
 	case p == "/api/v1/search" || p == "/api/v2/search":
-		q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+		qRaw := strings.TrimSpace(r.URL.Query().Get("q"))
+		q := strings.ToLower(qRaw)
+		var matchedAccs []*Account
+		if strings.Contains(strings.TrimPrefix(qRaw, "@"), "@") && r.URL.Query().Get("resolve") == "true" {
+			if ra, err := app.resolveRemoteActor(qRaw); err == nil {
+				matchedAccs = append(matchedAccs, ra)
+			}
+		}
+		if q != "" {
+			arows, _ := app.store.db.Query(app.store.rebind(`SELECT id FROM accounts WHERE LOWER(username) LIKE ? OR LOWER(display_name) LIKE ? LIMIT 15`), "%"+strings.TrimPrefix(q, "@")+"%", "%"+q+"%")
+			if arows != nil {
+				defer arows.Close()
+				for arows.Next() {
+					var aid int64
+					if arows.Scan(&aid) == nil {
+						if a, err := app.store.GetAccountByID(aid); err == nil {
+							matchedAccs = append(matchedAccs, a)
+						}
+					}
+				}
+			}
+		}
+		if matchedAccs == nil {
+			matchedAccs = []*Account{}
+		}
 		all, _ := app.store.GetTimeline(false, 0, 100)
 		var matched []Status
 		for _, st := range all {
@@ -267,10 +312,26 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 		if matched == nil {
 			matched = []Status{}
 		}
+		var matchedTags []map[string]any
+		if q != "" {
+			trows, _ := app.store.db.Query(app.store.rebind(`SELECT DISTINCT hashtag FROM status_hashtags WHERE hashtag LIKE ? LIMIT 10`), "%"+strings.TrimPrefix(q, "#")+"%")
+			if trows != nil {
+				defer trows.Close()
+				for trows.Next() {
+					var tg string
+					if trows.Scan(&tg) == nil {
+						matchedTags = append(matchedTags, map[string]any{"name": tg, "url": fmt.Sprintf("https://%s/tag_%s", app.cfg.Domain, tg)})
+					}
+				}
+			}
+		}
+		if matchedTags == nil {
+			matchedTags = []map[string]any{}
+		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			"accounts": []any{},
+			"accounts": matchedAccs,
 			"statuses": matched,
-			"hashtags": []any{},
+			"hashtags": matchedTags,
 		})
 
 	case p == "/api/v1/streaming" || strings.HasPrefix(p, "/api/v1/streaming/"):
@@ -317,9 +378,15 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 				_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO favourites (account_id, status_id, created_at) VALUES (?, ?, ?)`), viewer.ID, stID, now)
 				if st, err := app.store.GetStatusByID(stID, viewer.ID); err == nil {
 					app.store.CreateNotification(st.Account.ID, viewer.ID, "favourite", &stID)
+					if st.Account.Domain != "" {
+						app.enqueueStatusInteractionJob(viewer, st, "Like", false)
+					}
 				}
 			case "unfavourite":
 				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM favourites WHERE account_id = ? AND status_id = ?`), viewer.ID, stID)
+				if st, err := app.store.GetStatusByID(stID, viewer.ID); err == nil && st.Account.Domain != "" {
+					app.enqueueStatusInteractionJob(viewer, st, "Like", true)
+				}
 			case "bookmark":
 				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM bookmarks WHERE account_id = ? AND status_id = ?`), viewer.ID, stID)
 				_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO bookmarks (account_id, status_id, created_at) VALUES (?, ?, ?)`), viewer.ID, stID, now)
@@ -330,9 +397,15 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 				_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO reblogs (account_id, status_id, uri, created_at) VALUES (?, ?, ?, ?)`), viewer.ID, stID, fmt.Sprintf("https://%s/users/%s/reblogs/%d", app.cfg.Domain, viewer.Username, stID), now)
 				if st, err := app.store.GetStatusByID(stID, viewer.ID); err == nil {
 					app.store.CreateNotification(st.Account.ID, viewer.ID, "reblog", &stID)
+					if st.Account.Domain != "" {
+						app.enqueueStatusInteractionJob(viewer, st, "Announce", false)
+					}
 				}
 			case "unreblog":
 				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM reblogs WHERE account_id = ? AND status_id = ?`), viewer.ID, stID)
+				if st, err := app.store.GetStatusByID(stID, viewer.ID); err == nil && st.Account.Domain != "" {
+					app.enqueueStatusInteractionJob(viewer, st, "Announce", true)
+				}
 			}
 			if st, err := app.store.GetStatusByID(stID, viewer.ID); err == nil {
 				writeJSON(w, http.StatusOK, st)
@@ -359,7 +432,12 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
 				return
 			}
+			var delURI string
+			_ = app.store.db.QueryRow(app.store.rebind(`SELECT uri FROM statuses WHERE id = ? AND account_id = ?`), stID, viewer.ID).Scan(&delURI)
 			_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM statuses WHERE id = ? AND account_id = ?`), stID, viewer.ID)
+			if delURI != "" {
+				app.enqueueStatusDeleteJob(viewer, delURI)
+			}
 			app.hub.Broadcast("delete", strconv.FormatInt(stID, 10))
 			writeJSON(w, http.StatusOK, map[string]any{"id": strconv.FormatInt(stID, 10)})
 			return
@@ -392,6 +470,9 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 				app.store.CreateNotification(accID, viewer.ID, "follow", nil)
 			} else {
 				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM follows WHERE account_id = ? AND target_account_id = ?`), viewer.ID, accID)
+			}
+			if targetAcc, err := app.store.GetAccountByID(accID); err == nil && targetAcc.Domain != "" {
+				app.enqueueFollowRemote(viewer, targetAcc, !isFollow)
 			}
 			writeJSON(w, http.StatusOK, map[string]any{"id": strconv.FormatInt(accID, 10), "following": isFollow, "followed_by": false})
 			return

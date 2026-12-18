@@ -161,6 +161,13 @@ func (app *App) handleInbox(w http.ResponseWriter, r *http.Request, targetUserna
 	}
 	typ, _ := act["type"].(string)
 	actorURI, _ := act["actor"].(string)
+	if actorURI != "" {
+		dom := strings.Split(strings.TrimPrefix(actorURI, "https://"), "/")[0]
+		if app.isDomainBlocked(dom) {
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
+	}
 	if typ == "Follow" && actorURI != "" && targetUsername != "" {
 		if target, err := app.store.GetAccountByUsername(targetUsername, ""); err == nil {
 			// Ensure remote actor stub exists
@@ -216,6 +223,56 @@ func (app *App) handleInbox(w http.ResponseWriter, r *http.Request, targetUserna
 							app.hub.Broadcast("update", st)
 						}
 					}
+				}
+			}
+		}
+	} else if typ == "Undo" {
+		if obj, ok := act["object"].(map[string]any); ok {
+			subType, _ := obj["type"].(string)
+			if subType == "Follow" && targetUsername != "" {
+				if target, err := app.store.GetAccountByUsername(targetUsername, ""); err == nil {
+					_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM follows WHERE target_account_id = ? AND account_id IN (SELECT id FROM accounts WHERE url = ?)`), target.ID, actorURI)
+				}
+			} else if subType == "Like" {
+				if objURI, _ := obj["object"].(string); objURI != "" {
+					_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM favourites WHERE status_id IN (SELECT id FROM statuses WHERE uri = ?) AND account_id IN (SELECT id FROM accounts WHERE url = ?)`), objURI, actorURI)
+				}
+			}
+		}
+	} else if typ == "Like" {
+		if objURI, _ := act["object"].(string); objURI != "" {
+			var sid, authorID, remoteID int64
+			_ = app.store.db.QueryRow(app.store.rebind(`SELECT id, account_id FROM statuses WHERE uri = ?`), objURI).Scan(&sid, &authorID)
+			_ = app.store.db.QueryRow(app.store.rebind(`SELECT id FROM accounts WHERE url = ?`), actorURI).Scan(&remoteID)
+			if sid > 0 && remoteID > 0 {
+				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM favourites WHERE account_id = ? AND status_id = ?`), remoteID, sid)
+				_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO favourites (account_id, status_id, created_at) VALUES (?, ?, ?)`), remoteID, sid, time.Now().UTC().Format(time.RFC3339))
+				app.store.CreateNotification(authorID, remoteID, "favourite", &sid)
+			}
+		}
+	} else if typ == "Announce" {
+		if objURI, _ := act["object"].(string); objURI != "" {
+			var sid, authorID, remoteID int64
+			_ = app.store.db.QueryRow(app.store.rebind(`SELECT id, account_id FROM statuses WHERE uri = ?`), objURI).Scan(&sid, &authorID)
+			_ = app.store.db.QueryRow(app.store.rebind(`SELECT id FROM accounts WHERE url = ?`), actorURI).Scan(&remoteID)
+			if sid > 0 && remoteID > 0 {
+				_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO reblogs (account_id, status_id, uri, created_at) VALUES (?, ?, ?, ?)`), remoteID, sid, objURI, time.Now().UTC().Format(time.RFC3339))
+				app.store.CreateNotification(authorID, remoteID, "reblog", &sid)
+			}
+		}
+	} else if typ == "Delete" {
+		if objURI, ok := act["object"].(string); ok && objURI != "" {
+			_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM statuses WHERE uri = ?`), objURI)
+		} else if objMap, ok := act["object"].(map[string]any); ok {
+			if idStr, _ := objMap["id"].(string); idStr != "" {
+				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM statuses WHERE uri = ?`), idStr)
+			}
+		}
+	} else if typ == "Update" {
+		if obj, ok := act["object"].(map[string]any); ok {
+			if objURI, _ := obj["id"].(string); objURI != "" {
+				if content, _ := obj["content"].(string); content != "" {
+					_, _ = app.store.db.Exec(app.store.rebind(`UPDATE statuses SET content = ?, edited_at = ? WHERE uri = ?`), content, time.Now().UTC().Format(time.RFC3339), objURI)
 				}
 			}
 		}
