@@ -169,6 +169,10 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *App) handleFrontendRoute(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/p" {
+		http.Redirect(w, r, "/public", http.StatusFound)
+		return
+	}
 	p := strings.TrimPrefix(r.URL.Path, "/p")
 	if p == "" {
 		p = "/"

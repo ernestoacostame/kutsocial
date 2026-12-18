@@ -231,6 +231,12 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/admin/dashboard/security?saved=1", http.StatusSeeOther)
 			return
 
+		case "/admin/security/2fa/setup":
+			sec := generateTOTPSecret()
+			_ = app.store.UpsertOption("admin_2fa_pending_secret", sec)
+			http.Redirect(w, r, "/admin/dashboard/security?setup_2fa=1", http.StatusSeeOther)
+			return
+
 		case "/admin/security/2fa/verify":
 			sec := r.FormValue("secret")
 			if verifyTOTP(sec, r.FormValue("otp_code")) {

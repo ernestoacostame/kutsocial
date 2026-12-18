@@ -34,6 +34,9 @@ func verifyBcrypt(plain, hash string) bool {
 }
 
 func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
+	if app.handleParityAPI(w, r) {
+		return
+	}
 	if app.handleExtendedAPI(w, r) {
 		return
 	}
