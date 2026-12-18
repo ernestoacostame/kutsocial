@@ -17,7 +17,7 @@ set -euo pipefail
 KUTSOCIAL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$KUTSOCIAL_DIR"
 
-VERSION_FILE="$KUTSOCIAL_DIR/version.php"
+VERSION_FILE="$KUTSOCIAL_DIR/PHP/version.php"
 VERSION_JSON="$KUTSOCIAL_DIR/version.json"
 
 # Verificar que estamos en un repositorio Git válido
@@ -100,7 +100,7 @@ if [[ "$UNSTAGED" -gt 0 ]]; then
 fi
 
 # Siempre incluir archivos de versión
-git add version.php
+git add PHP/version.php
 [[ -f "$VERSION_JSON" ]] && git add version.json
 
 git commit -m "Release KutSocial v$NEW"
@@ -114,11 +114,21 @@ ZIP_PATH="/tmp/$ZIP_NAME"
 STAGE_DIR=$(mktemp -d)
 cd "$KUTSOCIAL_DIR"
 
-# Copiar solo archivos rastreados por git (excluye data/, configs locales, tests)
-git ls-files -z \
-  | grep -zZv -e '^data/' -e '^\.htaccess$' -e '^scratch/' \
-    -e '^test/' -e '^tests/' -e '^release.*\.sh$' -e '^\.git' \
-  | xargs -0 -I{} install -D "{}" "${STAGE_DIR}/{}"
+# Copiar solo archivos rastreados por git dentro de PHP/ (excluye data/, configs locales, tests)
+git ls-files -z -- PHP/ \
+  | grep -zZv -e '^PHP/data/' -e '^PHP/\.htaccess$' -e '^PHP/scratch/' \
+    -e '^PHP/test/' -e '^PHP/tests/' \
+  | python3 -c "
+import sys, os, shutil
+stage = sys.argv[1]
+for raw in sys.stdin.buffer.read().split(b'\0'):
+    if not raw: continue
+    rel = raw.decode('utf-8')
+    out_rel = rel[4:] if rel.startswith('PHP/') else rel
+    dst = os.path.join(stage, out_rel)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    shutil.copy2(rel, dst)
+" "${STAGE_DIR}"
 
 # Empaquetar con python3 (o bsdtar si está disponible)
 cd "$STAGE_DIR"

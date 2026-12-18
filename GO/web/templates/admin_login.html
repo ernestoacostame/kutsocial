@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{tr .Lang "admin_login_title"}} — {{.SiteTitle}}</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/fonts.css">
+  <link rel="stylesheet" href="/assets/admin.css">
+</head>
+<body class="admin-login-body">
+  <div class="login-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
+      <div style="display:flex;align-items:center;gap:0.65rem">
+        <img src="/kutsocial_logo.svg" alt="" style="width:32px;height:32px">
+        <h1 style="margin:0;font-size:1.35rem">{{.SiteTitle}}</h1>
+      </div>
+      <div style="display:flex;gap:4px">
+        <a href="/lang/es" class="btn-sm {{if eq .Lang "es"}}active{{end}}" style="padding:4px 8px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:700;{{if eq .Lang "es"}}background:var(--primary,#6366f1);color:#fff{{else}}color:var(--text-muted,#9ca3af){{end}}">ES</a>
+        <a href="/lang/en" class="btn-sm {{if eq .Lang "en"}}active{{end}}" style="padding:4px 8px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:700;{{if eq .Lang "en"}}background:var(--primary,#6366f1);color:#fff{{else}}color:var(--text-muted,#9ca3af){{end}}">EN</a>
+      </div>
+    </div>
+
+    {{if .Error}}<div class="alert alert-error" style="margin-bottom:1rem;padding:0.75rem;border-radius:8px;background:rgba(239,68,68,0.14);color:#f87171;border:1px solid rgba(239,68,68,0.3)">{{.Error}}</div>{{end}}
+
+    <form method="POST" action="/admin/login">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      {{if .Step2FA}}
+        <input type="hidden" name="step_2fa" value="1">
+        <input type="hidden" name="username" value="{{.PendingUser}}">
+        <p style="font-size:0.9rem;color:var(--text-muted);margin-bottom:1rem">{{tr .Lang "admin_2fa_prompt"}}</p>
+        <div class="form-group">
+          <label>Código 2FA (6 dígitos)</label>
+          <input type="text" name="otp_code" placeholder="123456" required autofocus maxlength="6">
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%">Verificar 2FA</button>
+      {{else}}
+        <div class="form-group">
+          <label>{{tr .Lang "username"}} / Email</label>
+          <input type="text" name="username" required autofocus>
+        </div>
+        <div class="form-group">
+          <label>{{tr .Lang "password"}}</label>
+          <input type="password" name="password" required>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%">{{tr .Lang "login"}}</button>
+      {{end}}
+    </form>
+  </div>
+</body>
+</html>

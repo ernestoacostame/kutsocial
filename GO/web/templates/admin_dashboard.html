@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — {{.SiteTitle}}</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/fonts.css">
+  <link rel="stylesheet" href="/assets/admin.css">
+</head>
+<body class="admin-dashboard-body">
+  <header class="navbar">
+    <div style="display:flex;align-items:center;gap:0.75rem">
+      <img src="/kutsocial_logo.svg" alt="" style="width:28px;height:28px">
+      <strong>{{.SiteTitle}} · Admin</strong>
+    </div>
+    <div style="display:flex;align-items:center;gap:0.75rem">
+      <span style="font-size:0.88rem;color:var(--text-muted)">@{{.User}}</span>
+      <div style="display:flex;gap:3px">
+        <a href="/lang/es" style="padding:3px 8px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:700;{{if eq .Lang "es"}}background:var(--primary,#6366f1);color:#fff{{else}}color:var(--text-muted){{end}}">ES</a>
+        <a href="/lang/en" style="padding:3px 8px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:700;{{if eq .Lang "en"}}background:var(--primary,#6366f1);color:#fff{{else}}color:var(--text-muted){{end}}">EN</a>
+      </div>
+      <a href="/" target="_blank" class="btn-secondary" style="padding:5px 10px;border-radius:6px;text-decoration:none;font-size:13px">{{tr .Lang "view_web"}} ↗</a>
+      <a href="/admin/logout" class="btn-danger" style="padding:5px 10px;border-radius:6px;text-decoration:none;font-size:13px">{{tr .Lang "logout"}}</a>
+    </div>
+  </header>
+
+  <div class="dashboard-layout">
+    <aside class="sidebar">
+      <div class="tab-menu">
+        <a href="/admin/dashboard/general" class="tab-btn {{if eq .Tab "general"}}active{{end}}">⚙️ {{tr .Lang "admin_tab_general"}}</a>
+        <a href="/admin/dashboard/security" class="tab-btn {{if eq .Tab "security"}}active{{end}}">🔒 {{tr .Lang "admin_tab_security"}}</a>
+        <a href="/admin/dashboard/users" class="tab-btn {{if eq .Tab "users"}}active{{end}}">👥 {{tr .Lang "admin_tab_users"}}</a>
+        <a href="/admin/dashboard/moderation" class="tab-btn {{if eq .Tab "moderation"}}active{{end}}">🛡️ {{tr .Lang "admin_tab_moderation"}}</a>
+        <a href="/admin/dashboard/relays" class="tab-btn {{if eq .Tab "relays"}}active{{end}}">📡 {{tr .Lang "admin_tab_relays"}}</a>
+        <a href="/admin/dashboard/update" class="tab-btn {{if eq .Tab "update"}}active{{end}}">🔄 {{tr .Lang "admin_tab_updates"}}</a>
+        <a href="/admin/dashboard/maintenance" class="tab-btn {{if eq .Tab "maintenance"}}active{{end}}">🧹 {{tr .Lang "admin_tab_maintenance"}}</a>
+        <a href="/admin/dashboard/backups" class="tab-btn {{if eq .Tab "backups"}}active{{end}}">💾 {{tr .Lang "admin_tab_backups"}}</a>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      {{if .Saved}}<div class="alert alert-success" style="margin-bottom:1rem;padding:0.75rem 1rem;border-radius:8px;background:rgba(16,185,129,0.14);color:#34d399;border:1px solid rgba(16,185,129,0.3)">✓ {{if .MsgSuccess}}{{.MsgSuccess}}{{else}}{{tr .Lang "saved_successfully"}}{{end}}</div>{{end}}
+      {{if .MsgError}}<div class="alert alert-error" style="margin-bottom:1rem;padding:0.75rem 1rem;border-radius:8px;background:rgba(239,68,68,0.14);color:#f87171;border:1px solid rgba(239,68,68,0.3)">✕ {{.MsgError}}</div>{{end}}
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:1.5rem">
+        <div class="card" style="padding:1rem"><div style="font-size:12px;color:var(--text-muted)">Usuarios locales</div><div style="font-size:1.75rem;font-weight:700">{{.UsersCount}}</div></div>
+        <div class="card" style="padding:1rem"><div style="font-size:12px;color:var(--text-muted)">Publicaciones</div><div style="font-size:1.75rem;font-weight:700">{{.PostsCount}}</div></div>
+        <div class="card" style="padding:1rem"><div style="font-size:12px;color:var(--text-muted)">Motor BD</div><div style="font-size:1.25rem;font-weight:700">{{.DBEngine}}</div></div>
+        <div class="card" style="padding:1rem"><div style="font-size:12px;color:var(--text-muted)">Versión Go</div><div style="font-size:1.25rem;font-weight:700">v{{.Version}}</div></div>
+      </div>
+
+      {{if eq .Tab "general"}}
+      <div class="card">
+        <h2>{{tr .Lang "admin_tab_general"}}</h2>
+        <form method="POST" action="/admin/settings">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <div class="form-group"><label>Título del sitio</label><input type="text" name="site_title" value="{{.SiteTitle}}"></div>
+          <div class="form-group"><label>Descripción</label><textarea name="site_description" rows="2">{{.SiteDesc}}</textarea></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem">
+            <div class="form-group">
+              <label>Idioma del sitio</label>
+              <select name="site_language">
+                <option value="es" {{if ne .SiteLang "en"}}selected{{end}}>Español (es)</option>
+                <option value="en" {{if eq .SiteLang "en"}}selected{{end}}>English (en)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tema de interfaz</label>
+              <select name="ui_theme">
+                <option value="classic" {{if ne .UITheme "mastodon"}}selected{{end}}>Clásico</option>
+                <option value="mastodon" {{if eq .UITheme "mastodon"}}selected{{end}}>Mastodon 5.0</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Máx. caracteres por toot</label><input type="number" name="max_toot_chars" value="{{.MaxChars}}" min="500" max="9999"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+            <div class="form-group"><label>GIPHY API Key</label><input type="text" name="giphy_api_key" value="{{.GiphyKey}}"></div>
+            <div class="form-group"><label>GitHub Token (Actualizaciones)</label><input type="password" name="update_github_token" value="{{.GithubToken}}"></div>
+          </div>
+          <h3 style="margin-top:1.25rem;margin-bottom:0.75rem">SMTP & Notificaciones por Email</h3>
+          <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem">
+            <input type="checkbox" name="email_notifications" value="1" {{if .UserObj.EmailNotifications}}checked{{end}}> Activar notificaciones por email
+          </label>
+          <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:0.75rem">
+            <div class="form-group"><label>SMTP Host</label><input type="text" name="smtp_host" value="{{.UserObj.SMTPHost}}"></div>
+            <div class="form-group"><label>Puerto</label><input type="number" name="smtp_port" value="{{if .UserObj.SMTPPort}}{{.UserObj.SMTPPort}}{{else}}587{{end}}"></div>
+            <div class="form-group"><label>Remitente</label><input type="email" name="smtp_from" value="{{.UserObj.SMTPFrom}}"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">
+            <div class="form-group"><label>SMTP Usuario</label><input type="text" name="smtp_user" value="{{.UserObj.SMTPUser}}"></div>
+            <div class="form-group"><label>SMTP Contraseña</label><input type="password" name="smtp_pass" value="{{.UserObj.SMTPPass}}"></div>
+          </div>
+          <div class="form-group"><label>Dominios de atribución (fediverse:creator)</label><textarea name="attribution_domains" rows="2">{{.UserObj.AttributionDomains}}</textarea></div>
+          <button type="submit" class="btn-primary">Guardar configuración</button>
+        </form>
+      </div>
+      {{end}}
+
+      {{if eq .Tab "security"}}
+      <div class="card">
+        <h2>Cambiar contraseña</h2>
+        <form method="POST" action="/admin/security/password">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <div class="form-group"><label>Contraseña actual</label><input type="password" name="current_password" required></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+            <div class="form-group"><label>Nueva contraseña (mín. 8)</label><input type="password" name="new_password" required minlength="8"></div>
+            <div class="form-group"><label>Confirmar</label><input type="password" name="confirm_password" required minlength="8"></div>
+          </div>
+          <button type="submit" class="btn-primary">Actualizar contraseña</button>
+        </form>
+      </div>
+
+      <div class="card" style="margin-top:1.25rem">
+        <h2>Autenticación en dos pasos (2FA / TOTP)</h2>
+        {{if .UserObj.OTPSecret}}
+          <p style="color:#34d399;margin-bottom:1rem">✓ 2FA activo en tu cuenta.</p>
+          <form method="POST" action="/admin/security/2fa/disable">
+            <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+            <div class="form-group"><label>Contraseña para desactivar</label><input type="password" name="confirm_password" required></div>
+            <button type="submit" class="btn-danger">Desactivar 2FA</button>
+          </form>
+        {{else}}
+          <p style="margin-bottom:0.75rem">Secreto TOTP: <code>{{.PendingSecret}}</code></p>
+          <form method="POST" action="/admin/security/2fa/verify" style="display:flex;gap:0.75rem;align-items:end">
+            <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+            <input type="hidden" name="secret" value="{{.PendingSecret}}">
+            <div class="form-group" style="margin:0;flex:1"><label>Código de 6 dígitos</label><input type="text" name="otp_code" maxlength="6" required></div>
+            <button type="submit" class="btn-primary">Activar 2FA</button>
+          </form>
+        {{end}}
+      </div>
+
+      <div class="card" style="margin-top:1.25rem">
+        <h2>Duración de sesión</h2>
+        <form method="POST" action="/admin/security/session_duration" style="display:flex;gap:0.75rem;align-items:end">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <div class="form-group" style="margin:0;flex:1">
+            <label>Recordar sesión (días)</label>
+            <select name="admin_session_days">
+              <option value="1" {{if eq .SessionDays "1"}}selected{{end}}>1 día</option>
+              <option value="7" {{if eq .SessionDays "7"}}selected{{end}}>7 días</option>
+              <option value="30" {{if eq .SessionDays "30"}}selected{{end}}>30 días</option>
+              <option value="90" {{if eq .SessionDays "90"}}selected{{end}}>90 días</option>
+              <option value="365" {{if eq .SessionDays "365"}}selected{{end}}>365 días</option>
+            </select>
+          </div>
+          <button type="submit" class="btn-secondary">Guardar</button>
+        </form>
+      </div>
+      {{end}}
+
+      {{if eq .Tab "users"}}
+      <div class="card">
+        <h2>Crear usuario local</h2>
+        <form method="POST" action="/admin/users/create" style="display:grid;grid-template-columns:1fr 1fr 1fr 120px auto;gap:0.65rem;align-items:end">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <div><label>Usuario</label><input type="text" name="username" required pattern="[a-z0-9_]{1,30}"></div>
+          <div><label>Email</label><input type="email" name="email"></div>
+          <div><label>Contraseña</label><input type="password" name="password" required minlength="8"></div>
+          <div><label>Rol</label><select name="role"><option value="user">user</option><option value="admin">admin</option></select></div>
+          <button type="submit" class="btn-primary">+ Crear</button>
+        </form>
+      </div>
+      <div class="card" style="margin-top:1.25rem">
+        <h2>Usuarios locales</h2>
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr><th style="text-align:left;padding:0.5rem">Usuario</th><th style="text-align:left;padding:0.5rem">Email</th><th style="text-align:left;padding:0.5rem">Rol</th><th style="text-align:right;padding:0.5rem">Acciones</th></tr></thead>
+          <tbody>
+            {{range .LocalUsers}}
+            <tr style="border-top:1px solid var(--border-color)">
+              <td style="padding:0.6rem"><strong>@{{.Username}}</strong></td>
+              <td style="padding:0.6rem">{{.Email}}</td>
+              <td style="padding:0.6rem">
+                <form method="POST" action="/admin/users/role" style="display:inline-flex;gap:0.35rem">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <input type="hidden" name="account_id" value="{{.ID}}">
+                  <select name="role" onchange="this.form.submit()">
+                    <option value="user" {{if eq .Role "user"}}selected{{end}}>user</option>
+                    <option value="admin" {{if eq .Role "admin"}}selected{{end}}>admin</option>
+                    <option value="owner" {{if eq .Role "owner"}}selected{{end}}>owner</option>
+                  </select>
+                </form>
+              </td>
+              <td style="padding:0.6rem;text-align:right">
+                {{if ne .Username $.User}}
+                <form method="POST" action="/admin/users/delete" style="display:inline" onsubmit="return confirm('¿Eliminar @{{.Username}}?')">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <input type="hidden" name="account_id" value="{{.ID}}">
+                  <button type="submit" class="btn-danger">Eliminar</button>
+                </form>
+                {{end}}
+              </td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{end}}
+
+      {{if eq .Tab "moderation"}}
+      <div class="card">
+        <h2>Bloqueos y filtros (Moderation Blocks)</h2>
+        <form method="POST" action="/admin/moderation/block" style="display:flex;gap:0.65rem;margin-bottom:1rem;flex-wrap:wrap">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <select name="type" style="width:auto">
+            <option value="domain">Dominio</option>
+            <option value="account">Cuenta</option>
+            <option value="mute">Silenciar</option>
+            <option value="word">Palabra</option>
+            <option value="hashtag">Hashtag</option>
+          </select>
+          <input type="text" name="target" placeholder="spam.social, @bad@host, palabra..." required style="flex:1">
+          <button type="submit" class="btn-danger">Bloquear</button>
+        </form>
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr><th style="text-align:left;padding:0.5rem">Tipo</th><th style="text-align:left;padding:0.5rem">Objetivo</th><th style="text-align:right;padding:0.5rem">Acción</th></tr></thead>
+          <tbody>
+            {{range .Blocks}}
+            <tr style="border-top:1px solid var(--border-color)">
+              <td style="padding:0.55rem"><code>{{.Type}}</code></td>
+              <td style="padding:0.55rem">{{.Target}}</td>
+              <td style="padding:0.55rem;text-align:right">
+                <form method="POST" action="/admin/moderation/unblock" style="display:inline">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <input type="hidden" name="id" value="{{.ID}}">
+                  <button type="submit" class="btn-secondary">Quitar</button>
+                </form>
+              </td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      <div class="card" style="margin-top:1.25rem">
+        <h2>Reportes de usuarios ({{len .Reports}})</h2>
+        {{range .Reports}}
+        <div style="border-top:1px solid var(--border-color);padding:0.75rem 0;display:flex;justify-content:space-between;align-items:center;gap:1rem">
+          <div>
+            <strong>{{.Category}}</strong> · {{.Comment}} <span style="color:var(--text-muted);font-size:12px">({{.Status}})</span>
+          </div>
+          <div style="display:flex;gap:0.4rem">
+            <form method="POST" action="/admin/moderation/report/resolve"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="btn-secondary">Resolver</button></form>
+            <form method="POST" action="/admin/moderation/report/delete"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="btn-danger">Eliminar</button></form>
+          </div>
+        </div>
+        {{end}}
+      </div>
+      {{end}}
+
+      {{if eq .Tab "relays"}}
+      <div class="card">
+        <h2>Relays de Federación</h2>
+        <form method="POST" action="/admin/relays" style="display:flex;gap:0.65rem;margin-bottom:1rem">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <input type="url" name="inbox_url" placeholder="https://relay.ejemplo.org/inbox" required style="flex:1">
+          <button type="submit" class="btn-primary">Añadir Relay</button>
+        </form>
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr><th style="text-align:left;padding:0.5rem">Inbox URL</th><th style="text-align:left;padding:0.5rem">Estado</th><th style="text-align:right;padding:0.5rem">Acción</th></tr></thead>
+          <tbody>
+            {{range .Relays}}
+            <tr style="border-top:1px solid var(--border-color)">
+              <td style="padding:0.55rem"><code>{{.InboxURL}}</code></td>
+              <td style="padding:0.55rem">{{.Status}}</td>
+              <td style="padding:0.55rem;text-align:right">
+                <form method="POST" action="/admin/relays/delete" style="display:inline">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <input type="hidden" name="id" value="{{.ID}}">
+                  <button type="submit" class="btn-danger">Eliminar</button>
+                </form>
+              </td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{end}}
+
+      {{if eq .Tab "update"}}
+      <div class="card">
+        <h2>Actualizaciones (Binario Go v{{.Version}})</h2>
+        <form method="POST" action="/admin/update/action" style="margin-bottom:1rem">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <input type="hidden" name="action" value="check">
+          <button type="submit" class="btn-primary">Buscar actualizaciones en GitHub</button>
+        </form>
+        {{if .UpdateCache}}
+          <p>Última release: <strong>{{.UpdateCache.TagName}}</strong> ({{.UpdateCache.CheckedAt}})</p>
+          {{if and .UpdateCache.Available .UpdateCache.DownloadURL}}
+          <form method="POST" action="/admin/update/action" style="margin-top:0.75rem" onsubmit="return confirm('¿Actualizar binario y reiniciar?')">
+            <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+            <input type="hidden" name="action" value="apply">
+            <button type="submit" class="btn-primary">Actualizar ahora a {{.UpdateCache.TagName}}</button>
+          </form>
+          {{end}}
+        {{end}}
+      </div>
+      {{end}}
+
+      {{if eq .Tab "maintenance"}}
+      <div class="card">
+        <h2>Mantenimiento y Limpieza</h2>
+        <form method="POST" action="/admin/maintenance/clean">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <div style="display:flex;flex-direction:column;gap:0.65rem;margin-bottom:1rem">
+            <label><input type="checkbox" name="clean_orphans" value="1"> Limpiar archivos huérfanos en uploads</label>
+            <label><input type="checkbox" name="prune_accounts" value="1"> Podar cuentas remotas inactivas</label>
+            <label><input type="checkbox" name="remove_statuses" value="1"> Eliminar estados remotos antiguos (&gt;4 días sin interacción)</label>
+            <label><input type="checkbox" name="clear_jobs" value="1"> Limpiar cola de trabajos completados/fallidos</label>
+            <label><input type="checkbox" name="clear_cache" value="1"> Vaciar caché temporal</label>
+            <label><input type="checkbox" name="vacuum_db" value="1"> Optimizar base de datos (VACUUM)</label>
+          </div>
+          <button type="submit" class="btn-primary">Ejecutar limpieza</button>
+        </form>
+      </div>
+      {{end}}
+
+      {{if eq .Tab "backups"}}
+      <div class="card">
+        <h2>Copias de seguridad ({{.DBEngine}})</h2>
+        <div style="display:flex;gap:0.75rem;margin-bottom:1.25rem;flex-wrap:wrap">
+          <form method="POST" action="/admin/backups/create-db">
+            <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+            <button type="submit" class="btn-primary">Crear copia de BD</button>
+          </form>
+          <form method="POST" action="/admin/backups/create-full">
+            <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+            <button type="submit" class="btn-secondary">Crear copia completa (.zip)</button>
+          </form>
+        </div>
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr><th style="text-align:left;padding:0.5rem">Archivo</th><th style="text-align:left;padding:0.5rem">Tamaño</th><th style="text-align:right;padding:0.5rem">Acciones</th></tr></thead>
+          <tbody>
+            {{range .Backups}}
+            <tr style="border-top:1px solid var(--border-color)">
+              <td style="padding:0.55rem"><code>{{.Name}}</code></td>
+              <td style="padding:0.55rem">{{.SizeKB}}</td>
+              <td style="padding:0.55rem;text-align:right">
+                <a href="/admin/backups/download?file={{.Name}}" class="btn-secondary" style="padding:4px 8px;border-radius:5px;text-decoration:none;font-size:12px">Descargar</a>
+                <form method="POST" action="/admin/backups/delete" style="display:inline">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <input type="hidden" name="file" value="{{.Name}}">
+                  <button type="submit" class="btn-danger">Eliminar</button>
+                </form>
+              </td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{end}}
+    </main>
+  </div>
+</body>
+</html>

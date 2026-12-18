@@ -1,0 +1,16 @@
+[Unit]
+Description=KutSocial (Go) - Instancia ActivityPub / Mastodon API
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/kutsocial
+ExecStart=/opt/kutsocial/kutsocial -config /opt/kutsocial/config.json
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

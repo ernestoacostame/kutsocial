@@ -1,0 +1,15 @@
+{
+  "listen_addr": "127.0.0.1:8094",
+  "data_dir": "/home/html/kutsocial",
+  "db_driver": "pgsql",
+  "db_host": "127.0.0.1",
+  "db_port": "5432",
+  "db_name": "kutsocial",
+  "db_user": "kutsocial",
+  "db_pass": "TU_CONTRASEÑA_POSTGRES",
+  "db_sslmode": "disable",
+  "db_path": "/home/html/kutsocial/data/kutsocial.db",
+  "domain": "kutsocial.ernestoacosta.org",
+  "site_title": "KutSocial",
+  "session_secret": "CAMBIA_ESTE_SECRETO_LARGO_Y_ALEATORIO"
+}

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es" data-ui-theme="mastodon">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{.SiteTitle}} — Cliente Web</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/pages.css">
+  <link rel="stylesheet" href="/assets/theme-mastodon.css">
+  <link rel="stylesheet" href="/assets/m5-features.css">
+  <link rel="stylesheet" href="/assets/fonts.css">
+  <script src="/assets/js/purify.min.js" defer></script>
+</head>
+<body>
+  <div class="app-layout" style="max-width:960px;margin:0 auto;padding:1.5rem 1rem">
+    <header style="display:flex;justify-content:space-between;align-items:center;padding-bottom:1rem;margin-bottom:1.5rem;border-bottom:1px solid var(--border, #27272a)">
+      <div style="display:flex;align-items:center;gap:0.65rem">
+        <img src="/kutsocial_logo.svg" alt="{{.SiteTitle}}" style="height:28px">
+        <strong style="font-size:1.25rem">{{.SiteTitle}}</strong>
+      </div>
+      <span style="opacity:0.7;font-size:0.85rem">{{.Domain}} · Go + SSE</span>
+    </header>
+    <main id="timeline-feed">
+      {{if not .Statuses}}
+        <div class="status-card" style="padding:1.25rem;border-radius:12px;border:1px solid var(--border, #27272a)">No hay publicaciones todavía.</div>
+      {{end}}
+      {{range .Statuses}}
+        <article class="status-card" style="padding:1.25rem;margin-bottom:1rem;border-radius:12px;border:1px solid var(--border, #27272a);background:var(--surface, #18181b)">
+          <div style="display:flex;align-items:center;gap:0.65rem;margin-bottom:0.65rem">
+            <img src="{{.Account.Avatar}}" alt="{{.Account.DisplayName}}" style="width:38px;height:38px;border-radius:50%;object-fit:cover">
+            <div>
+              <strong>{{.Account.DisplayName}}</strong>
+              <div style="font-size:0.82rem;opacity:0.7">@{{.Account.Acct}} · {{.CreatedAt}}</div>
+            </div>
+          </div>
+          <div>{{.Content}}</div>
+        </article>
+      {{end}}
+    </main>
+  </div>
+</body>
+</html>

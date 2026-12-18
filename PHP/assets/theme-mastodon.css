@@ -1,0 +1,1159 @@
+/* ==========================================================================
+   KutSocial · Tema Mastodon 5.0 (Layout completo con barra de iconos superior
+   y barra vertical colapsable)
+   Activado cuando html[data-ui-theme="mastodon"]
+   ========================================================================== */
+
+html[data-ui-theme="mastodon"] {
+    --bg-color: #0b0b0f;
+    --surface-bg: #131318;
+    --surface-elevated: #1b1b24;
+    --card-bg: #131318;
+    --border-color: rgba(255, 255, 255, 0.085);
+    --primary: #8c86ff;
+    --primary-hover: #a5a0ff;
+    --accent: #8c86ff;
+    --accent-hover: #a5a0ff;
+    --accent-fav: #f59e0b;
+    --accent-bookmark: #60a5fa;
+    --accent-reblog: #34d399;
+    --pill-bg: #c4c0ff;
+    --pill-bg-hover: #d8d5ff;
+    --pill-text: #111116;
+    --secondary: #34d399;
+    --text-color: #f4f4f6;
+    --text-muted: #9898a8;
+    --nav-text: #c8c8d6;
+    --surface-subtle: rgba(255, 255, 255, 0.025);
+    --surface-hover: rgba(255, 255, 255, 0.06);
+    --surface-active: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --input-bg: rgba(255, 255, 255, 0.04);
+    --input-bg-focus: rgba(255, 255, 255, 0.07);
+    --overlay-bg: rgba(0, 0, 0, 0.6);
+    --menu-bg: #1b1b24;
+    --bar-bg: rgba(19, 19, 24, 0.94);
+    --zen-bg: rgba(17, 17, 22, 0.97);
+    --shadow-color: rgba(0, 0, 0, 0.6);
+    --shadow-soft: rgba(0, 0, 0, 0.3);
+    --scrollbar-thumb: rgba(255, 255, 255, 0.14);
+    --primary-text: color-mix(in srgb, var(--primary) 70%, #ffffff);
+    --nav-active-bg: color-mix(in srgb, var(--pill-bg) 14%, transparent);
+    --nav-active-text: color-mix(in srgb, var(--pill-bg) 65%, #ffffff);
+    --link-color: var(--primary-text);
+    --link-hover: var(--pill-bg-hover);
+    --sidebar-width: 264px;
+    color-scheme: dark;
+}
+
+html[data-ui-theme="mastodon"] body {
+    background-color: var(--bg-color);
+    background-image: none;
+    color: var(--text-color);
+}
+
+/* Layout de 2 columnas centrado (sin barra derecha) */
+html[data-ui-theme="mastodon"] .app-layout {
+    max-width: 1020px;
+    padding: 16px 20px;
+    gap: 24px;
+    justify-content: center;
+}
+
+html[data-ui-theme="mastodon"] .right-sidebar {
+    display: none !important;
+}
+
+/* ==========================================================================
+   Sidebar Izquierdo Mastodon 5.0 (Expandido)
+   ========================================================================== */
+html[data-ui-theme="mastodon"] .sidebar {
+    width: var(--sidebar-width);
+    top: 16px;
+    height: calc(100vh - 32px);
+    padding: 6px 4px;
+    transition: width 0.2s ease;
+    overflow: visible;
+    z-index: 200;
+}
+
+/* Cabecera: Marca + botón cerrar/colapsar */
+html[data-ui-theme="mastodon"] .m5-sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 6px 14px 6px;
+}
+
+html[data-ui-theme="mastodon"] .m5-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: var(--text-color);
+    min-width: 0;
+}
+
+html[data-ui-theme="mastodon"] .m5-brand-logo {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+}
+
+html[data-ui-theme="mastodon"] .m5-brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+    min-width: 0;
+}
+
+html[data-ui-theme="mastodon"] .m5-brand-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-color);
+}
+
+html[data-ui-theme="mastodon"] .m5-brand-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+html[data-ui-theme="mastodon"] button.m5-collapse-btn {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0;
+    margin: 0;
+    border-radius: 9999px;
+    border: none;
+    background: transparent;
+    background-image: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+html[data-ui-theme="mastodon"] button.m5-collapse-btn:hover {
+    background: var(--surface-active);
+    color: var(--text-color);
+    transform: none;
+}
+
+html[data-ui-theme="mastodon"] .m5-collapse-btn .m5-icon-open {
+    display: none;
+}
+
+/* Barra superior de 5 iconos (Home, Search, Messages, Notifications, Avatar) */
+html[data-ui-theme="mastodon"] .m5-icon-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 2px 2px 14px 2px;
+}
+
+html[data-ui-theme="mastodon"] .m5-account-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+html[data-ui-theme="mastodon"] .m5-icon-btn,
+html[data-ui-theme="mastodon"] button.m5-icon-btn {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0;
+    margin: 0;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background: transparent;
+    background-image: none;
+    box-shadow: none;
+    color: var(--nav-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+html[data-ui-theme="mastodon"] .m5-icon-btn:hover,
+html[data-ui-theme="mastodon"] button.m5-icon-btn:hover {
+    background: var(--surface-active);
+    color: var(--text-color);
+    transform: none;
+}
+
+html[data-ui-theme="mastodon"] .m5-icon-btn.active {
+    background: var(--nav-active-bg);
+    color: var(--nav-active-text);
+}
+
+html[data-ui-theme="mastodon"] .m5-avatar-btn img {
+    width: 30px;
+    height: 30px;
+    border-radius: 9999px;
+    object-fit: cover;
+    border: 1.5px solid var(--border-strong);
+}
+
+html[data-ui-theme="mastodon"] .m5-notif-dot {
+    position: absolute;
+    top: 8px;
+    right: 9px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ef4444;
+    border: 2px solid var(--bg-color);
+}
+
+/* Popover menú de cuenta */
+html[data-ui-theme="mastodon"] .m5-popover-menu {
+    position: absolute;
+    top: 48px;
+    right: 0;
+    left: auto;
+    width: 240px;
+    background: var(--menu-bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    padding: 8px;
+    box-shadow: 0 18px 40px var(--shadow-color);
+    z-index: 2500;
+}
+
+html[data-ui-theme="mastodon"] .m5-account-menu-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 10px 8px;
+    border-bottom: 1px solid var(--border-color);
+    margin-bottom: 6px;
+}
+
+html[data-ui-theme="mastodon"] .m5-account-menu-header img {
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+    object-fit: cover;
+}
+
+html[data-ui-theme="mastodon"] .m5-menu-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+html[data-ui-theme="mastodon"] .m5-menu-handle {
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+html[data-ui-theme="mastodon"] .m5-menu-item,
+html[data-ui-theme="mastodon"] button.m5-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    margin: 0;
+    border-radius: 9px;
+    border: none;
+    background: transparent;
+    background-image: none;
+    box-shadow: none;
+    color: var(--text-color);
+    font-size: 13.5px;
+    font-weight: 500;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    text-align: left;
+}
+
+html[data-ui-theme="mastodon"] .m5-menu-item:hover {
+    background: var(--surface-hover);
+    color: var(--text-color);
+}
+
+html[data-ui-theme="mastodon"] .m5-menu-item .material-icons-outlined {
+    font-size: 18px;
+    color: var(--text-muted);
+}
+
+html[data-ui-theme="mastodon"] .m5-menu-danger:hover {
+    background: rgba(239, 68, 68, 0.14);
+    color: var(--danger-text, #fca5a5);
+}
+
+html[data-ui-theme="mastodon"] .m5-menu-divider {
+    height: 1px;
+    background: var(--border-color);
+    margin: 6px 0;
+}
+
+html[data-ui-theme="mastodon"] .m5-menu-lang {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+}
+
+/* Botón principal "New Post / Publicar" */
+html[data-ui-theme="mastodon"] button.m5-new-post-btn {
+    width: 100%;
+    height: 44px;
+    padding: 0 16px;
+    margin: 0 0 16px 0;
+    border-radius: 9999px;
+    border: none;
+    background: var(--pill-bg);
+    background-image: none;
+    box-shadow: none;
+    color: var(--pill-text);
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+html[data-ui-theme="mastodon"] button.m5-new-post-btn:hover {
+    background: var(--pill-bg-hover);
+    transform: none;
+}
+
+html[data-ui-theme="mastodon"] button.m5-new-post-btn .material-icons-outlined {
+    font-size: 19px;
+    line-height: 1;
+}
+
+/* Enlaces secundarios de navegación */
+html[data-ui-theme="mastodon"] .nav-menu {
+    gap: 2px;
+}
+
+/* Ocultamos en el menú inferior los que ya están en la barra superior de iconos o en el menú de perfil */
+html[data-ui-theme="mastodon"] #nav-home,
+html[data-ui-theme="mastodon"] #nav-notifications,
+html[data-ui-theme="mastodon"] #nav-direct,
+html[data-ui-theme="mastodon"] #nav-profile,
+html[data-ui-theme="mastodon"] #nav-settings,
+html[data-ui-theme="mastodon"] #nav-admin-settings,
+html[data-ui-theme="mastodon"] #nav-item-owner,
+html[data-ui-theme="mastodon"] .sidebar-lang-selector,
+html[data-ui-theme="mastodon"] .user-profile-summary {
+    display: none !important;
+}
+
+html[data-ui-theme="mastodon"] .nav-link {
+    border-radius: 9999px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--nav-text);
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+html[data-ui-theme="mastodon"] .nav-link:hover {
+    background: var(--surface-hover);
+    color: var(--text-color);
+    transform: none;
+}
+
+html[data-ui-theme="mastodon"] .nav-link.active {
+    background: var(--nav-active-bg);
+    color: var(--nav-active-text);
+    font-weight: 600;
+    border-color: transparent;
+}
+
+/* ==========================================================================
+   ESTADO COLAPSADO (Barra vertical compacta de iconos, como Mastodon 5.0)
+   ========================================================================== */
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .sidebar {
+    width: 64px;
+    align-items: center;
+    padding: 6px 0;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .m5-sidebar-header {
+    justify-content: center;
+    padding: 4px 0 10px 0;
+    width: 100%;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .m5-brand {
+    display: none;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .m5-collapse-btn .m5-icon-close {
+    display: none;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .m5-collapse-btn .m5-icon-open {
+    display: inline-block;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .m5-icon-bar {
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 0 12px 0;
+    width: 100%;
+    align-items: center;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .m5-popover-menu {
+    left: 54px;
+    right: auto;
+    top: 0;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed button.m5-new-post-btn {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 14px;
+    margin: 0 auto 14px auto;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .m5-new-post-label {
+    display: none;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .nav-menu {
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .nav-item {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .nav-link {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 42px;
+    height: 42px;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 9999px;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .nav-link .material-icons-outlined {
+    margin: 0 !important;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .nav-label,
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .notification-badge {
+    display: none !important;
+}
+
+/* ==========================================================================
+   Columna Central (Feed continuo estilo Mastodon 5.0)
+   ========================================================================== */
+html[data-ui-theme="mastodon"] .main-content,
+html[data-ui-theme="mastodon"] .app-layout.no-right-sidebar .main-content {
+    max-width: 680px;
+    width: 100%;
+    background: var(--surface-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    overflow: visible;
+    padding-bottom: 12px;
+}
+
+html[data-ui-theme="mastodon"] #tab-feed > .composer-card {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--bar-bg);
+    backdrop-filter: blur(16px);
+}
+
+html[data-ui-theme="mastodon"] #tab-feed > .composer-card.is-stuck {
+    border-radius: 0;
+}
+
+html[data-ui-theme="mastodon"] .composer-card {
+    background: transparent;
+    backdrop-filter: none;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    border-radius: 16px 16px 0 0;
+    box-shadow: none;
+    margin-bottom: 0;
+    padding: 18px 20px;
+}
+
+html[data-ui-theme="mastodon"] .composer-card.zen-mode {
+    background: var(--zen-bg);
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+}
+
+html[data-ui-theme="mastodon"] .btn-publish,
+html[data-ui-theme="mastodon"] .btn-submit,
+html[data-ui-theme="mastodon"] #login-form button[type="submit"] {
+    background: var(--pill-bg);
+    color: var(--pill-text);
+    border-radius: 9999px;
+    font-weight: 700;
+    border: none;
+    box-shadow: none;
+}
+
+html[data-ui-theme="mastodon"] .btn-publish:hover,
+html[data-ui-theme="mastodon"] .btn-submit:hover,
+html[data-ui-theme="mastodon"] #login-form button[type="submit"]:hover {
+    background: var(--pill-bg-hover);
+    color: var(--pill-text);
+}
+
+html[data-ui-theme="mastodon"] .feed-container {
+    gap: 0;
+}
+
+html[data-ui-theme="mastodon"] .toot-card {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    border-radius: 0;
+    box-shadow: none;
+    margin-bottom: 0;
+    padding: 16px 20px;
+    transition: background-color 0.12s ease;
+}
+
+html[data-ui-theme="mastodon"] .toot-card:last-child {
+    border-bottom: none;
+}
+
+html[data-ui-theme="mastodon"] .toot-card:not(.toot-main):hover {
+    background: var(--surface-subtle);
+    border-color: var(--border-color);
+}
+
+html[data-ui-theme="mastodon"] .toot-avatar-link img,
+html[data-ui-theme="mastodon"] .user-avatar {
+    border-radius: 9999px;
+}
+
+html[data-ui-theme="mastodon"] .toot-content a {
+    color: var(--primary-text);
+}
+
+html[data-ui-theme="mastodon"] .toot-media-grid img,
+html[data-ui-theme="mastodon"] .toot-media-single img,
+html[data-ui-theme="mastodon"] .link-card {
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+}
+
+html[data-ui-theme="mastodon"] .toot-action-btn {
+    color: var(--text-muted);
+    border-radius: 9999px;
+    padding: 5px 10px;
+    transition: color 0.18s ease, background-color 0.18s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-ui-theme="mastodon"] .toot-action-btn:hover {
+    background: var(--surface-active);
+    color: var(--text-color);
+}
+
+html[data-ui-theme="mastodon"] .toot-action-btn:active {
+    transform: scale(0.92);
+}
+
+html[data-ui-theme="mastodon"] .toot-action-btn.btn-reply:hover {
+    background: color-mix(in srgb, var(--primary) 16%, transparent);
+    color: var(--primary-text);
+}
+
+html[data-ui-theme="mastodon"] .toot-action-btn.btn-reblog:hover,
+html[data-ui-theme="mastodon"] .toot-action-btn.active-reblog,
+html[data-ui-theme="mastodon"] .toot-action-btn.active-reblog:hover {
+    background: rgba(16, 185, 129, 0.14);
+    color: #10b981;
+}
+
+html[data-ui-theme="mastodon"] .toot-action-btn.btn-fav:hover,
+html[data-ui-theme="mastodon"] .toot-action-btn.active-fav,
+html[data-ui-theme="mastodon"] .toot-action-btn.active-fav:hover {
+    background: rgba(245, 158, 11, 0.14);
+    color: var(--accent-fav, #f59e0b);
+}
+
+html[data-ui-theme="mastodon"] .toot-action-btn.btn-bookmark:hover,
+html[data-ui-theme="mastodon"] .toot-action-btn.active-bookmark,
+html[data-ui-theme="mastodon"] .toot-action-btn.active-bookmark:hover {
+    background: rgba(59, 130, 246, 0.14);
+    color: var(--accent-bookmark, #3b82f6);
+}
+
+html[data-ui-theme="mastodon"] .section-header,
+html[data-ui-theme="mastodon"] .profile-header-card,
+html[data-ui-theme="mastodon"] .catchup-header,
+html[data-ui-theme="mastodon"] .notifications-header {
+    border-bottom: 1px solid var(--border-color);
+    padding: 16px 20px;
+    margin-bottom: 0;
+}
+
+html[data-ui-theme="mastodon"] .login-card,
+html[data-ui-theme="mastodon"] .modal-card,
+html[data-ui-theme="mastodon"] .modal-content {
+    background: var(--surface-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+}
+
+html[data-ui-theme="mastodon"] .m5-scroll-top {
+    width: 100%;
+    margin-top: auto;
+    padding-top: 12px;
+}
+
+html[data-ui-theme="mastodon"] button.sidebar-scroll-top-btn {
+    width: 100%;
+    padding: 10px 14px;
+    margin: 0;
+    border-radius: 9999px;
+    background: var(--surface-elevated);
+    background-image: none;
+    border: 1px solid color-mix(in srgb, var(--pill-bg) 28%, transparent);
+    color: var(--nav-active-text);
+    font-size: 13.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 6px 20px var(--shadow-soft);
+}
+
+html[data-ui-theme="mastodon"] button.sidebar-scroll-top-btn:hover {
+    background: var(--pill-bg);
+    color: var(--pill-text);
+}
+
+html[data-ui-theme="mastodon"] button.sidebar-scroll-top-btn.has-new-toots {
+    background: var(--pill-bg);
+    color: var(--pill-text);
+    border-color: transparent;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .m5-scroll-top {
+    display: flex;
+    justify-content: center;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed button.sidebar-scroll-top-btn {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 9999px;
+}
+
+html[data-ui-theme="mastodon"].m5-sidebar-collapsed .m5-scroll-top-text {
+    display: none;
+}
+
+/* Elementos exclusivos de móvil ocultos en escritorio */
+.m5-mobile-header,
+.m5-mobile-bottom-nav,
+.m5-mobile-backdrop,
+.m5-mobile-fab {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    html[data-ui-theme="mastodon"] .app-layout {
+        padding: 56px 0 72px 0;
+        gap: 0;
+        flex-direction: column;
+        width: 100%;
+        max-width: 100%;
+    }
+    html[data-ui-theme="mastodon"] .main-content,
+    html[data-ui-theme="mastodon"] .app-layout.no-right-sidebar .main-content {
+        width: 100%;
+        max-width: 100% !important;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+        min-height: calc(100dvh - 128px);
+    }
+
+    /* Barra superior fija móvil */
+    html[data-ui-theme="mastodon"] .m5-mobile-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 52px;
+        padding: 0 10px;
+        background: var(--bar-bg);
+        backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--border-color);
+        z-index: 1200;
+    }
+    html[data-ui-theme="mastodon"] .m5-mobile-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--text-color);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 65%;
+    }
+    html[data-ui-theme="mastodon"] .m5-mobile-icon-btn {
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        padding: 0;
+        margin: 0;
+        border: none;
+        border-radius: 9999px;
+        background: transparent;
+        box-shadow: none;
+        color: var(--text-color);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    /* Drawer lateral en móvil (oculto por defecto, visible con .m5-mobile-drawer-open) */
+    html[data-ui-theme="mastodon"] .sidebar,
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed .sidebar {
+        display: none !important;
+    }
+    html[data-ui-theme="mastodon"].m5-mobile-drawer-open .m5-mobile-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: var(--overlay-bg);
+        backdrop-filter: blur(2px);
+        z-index: 2050;
+    }
+    html[data-ui-theme="mastodon"].m5-mobile-drawer-open .sidebar,
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed.m5-mobile-drawer-open .sidebar {
+        display: flex !important;
+        flex-direction: column;
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 280px !important;
+        max-width: 84vw;
+        height: 100dvh !important;
+        margin: 0;
+        padding: 14px 16px 24px 16px;
+        background: var(--surface-bg);
+        border-right: 1px solid var(--border-color);
+        z-index: 2100;
+        overflow-y: auto;
+        align-items: stretch;
+    }
+    /* Forzar vista expandida del drawer aunque desktop estuviera colapsado */
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed.m5-mobile-drawer-open .m5-sidebar-header {
+        justify-content: space-between;
+        padding: 4px 6px 14px 6px;
+    }
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed.m5-mobile-drawer-open .m5-brand {
+        display: flex;
+    }
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed.m5-mobile-drawer-open .m5-collapse-btn .m5-icon-close {
+        display: inline-block;
+    }
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed.m5-mobile-drawer-open .m5-collapse-btn .m5-icon-open {
+        display: none;
+    }
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed.m5-mobile-drawer-open .m5-icon-bar {
+        flex-direction: row;
+        justify-content: space-between;
+        padding: 2px 2px 14px 2px;
+    }
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed.m5-mobile-drawer-open button.m5-new-post-btn {
+        width: 100%;
+        height: 44px;
+        padding: 0 16px;
+        border-radius: 9999px;
+    }
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed.m5-mobile-drawer-open .m5-new-post-label,
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed.m5-mobile-drawer-open .nav-label {
+        display: inline !important;
+    }
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed.m5-mobile-drawer-open .nav-menu {
+        align-items: stretch;
+    }
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed.m5-mobile-drawer-open .nav-item {
+        justify-content: flex-start;
+    }
+    html[data-ui-theme="mastodon"].m5-sidebar-collapsed.m5-mobile-drawer-open .nav-link {
+        width: 100%;
+        height: auto;
+        justify-content: flex-start !important;
+        padding: 10px 14px !important;
+        gap: 12px;
+    }
+
+    /* Barra inferior fija móvil */
+    html[data-ui-theme="mastodon"] .m5-mobile-bottom-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 58px;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        background: var(--bar-bg);
+        backdrop-filter: blur(14px);
+        border-top: 1px solid var(--border-color);
+        z-index: 1200;
+    }
+    html[data-ui-theme="mastodon"] .m5-bottom-btn {
+        flex: 1;
+        height: 44px;
+        margin: 0 4px;
+        padding: 0;
+        border: none;
+        border-radius: 12px;
+        background: transparent;
+        box-shadow: none;
+        color: var(--text-muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        cursor: pointer;
+    }
+    html[data-ui-theme="mastodon"] .m5-bottom-btn.active {
+        background: var(--nav-active-bg);
+        color: var(--nav-active-text);
+    }
+
+    /* Botón flotante para publicar */
+    html[data-ui-theme="mastodon"] button.m5-mobile-fab {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: fixed;
+        right: 16px;
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+        width: 52px;
+        min-width: 52px;
+        height: 52px;
+        padding: 0;
+        margin: 0;
+        border: none;
+        border-radius: 9999px;
+        background: var(--pill-bg);
+        color: var(--pill-text);
+        box-shadow: 0 8px 24px var(--shadow-color);
+        z-index: 1210;
+        cursor: pointer;
+    }
+    html[data-ui-theme="mastodon"].m5-keyboard-open .m5-mobile-bottom-nav,
+    html[data-ui-theme="mastodon"].m5-keyboard-open button.m5-mobile-fab {
+        display: none !important;
+    }
+}
+
+/* ==========================================================================
+   Preferencias de Apariencia para Mastodon 5.0 (Color de acento, Modo Claro, Contraste)
+   ========================================================================== */
+html[data-ui-theme="mastodon"][data-accent="indigo"] {
+    --primary: #8c86ff;
+    --primary-hover: #a5a0ff;
+    --accent: #8c86ff;
+    --accent-hover: #a5a0ff;
+    --pill-bg: #c4c0ff;
+    --pill-bg-hover: #d8d5ff;
+}
+html[data-ui-theme="mastodon"][data-accent="lime"] {
+    --primary: #84cc16;
+    --primary-hover: #a3e635;
+    --accent: #84cc16;
+    --accent-hover: #a3e635;
+    --pill-bg: #bef264;
+    --pill-bg-hover: #d9f99d;
+}
+html[data-ui-theme="mastodon"][data-accent="pink"] {
+    --primary: #f472b6;
+    --primary-hover: #f9a8d4;
+    --accent: #f472b6;
+    --accent-hover: #f9a8d4;
+    --pill-bg: #fbcfe8;
+    --pill-bg-hover: #fce7f3;
+}
+html[data-ui-theme="mastodon"][data-accent="orange"] {
+    --primary: #fb923c;
+    --primary-hover: #fdba74;
+    --accent: #fb923c;
+    --accent-hover: #fdba74;
+    --pill-bg: #fed7aa;
+    --pill-bg-hover: #ffedd5;
+}
+html[data-ui-theme="mastodon"][data-accent="cyan"] {
+    --primary: #22d3ee;
+    --primary-hover: #67e8f9;
+    --accent: #22d3ee;
+    --accent-hover: #67e8f9;
+    --pill-bg: #a5f3fc;
+    --pill-bg-hover: #cffafe;
+}
+
+html[data-ui-theme="mastodon"][data-color-mode="light"] {
+    color-scheme: light;
+    --bg-color: #f2f3f7;
+    --surface-bg: #ffffff;
+    --surface-elevated: #ffffff;
+    --card-bg: #ffffff;
+    --surface-subtle: rgba(15, 23, 42, 0.025);
+    --surface-hover: rgba(15, 23, 42, 0.05);
+    --surface-active: rgba(15, 23, 42, 0.08);
+    --border-color: rgba(15, 23, 42, 0.12);
+    --border-strong: rgba(15, 23, 42, 0.2);
+    --text-color: #111827;
+    --text-muted: #4b5563;
+    --nav-text: #374151;
+    --input-bg: #f7f8fb;
+    --input-bg-focus: #ffffff;
+    --overlay-bg: rgba(15, 23, 42, 0.45);
+    --menu-bg: #ffffff;
+    --bar-bg: rgba(255, 255, 255, 0.94);
+    --zen-bg: rgba(255, 255, 255, 0.98);
+    --shadow-color: rgba(15, 23, 42, 0.16);
+    --shadow-soft: rgba(15, 23, 42, 0.07);
+    --scrollbar-thumb: rgba(15, 23, 42, 0.22);
+    --direct-stripe: rgba(245, 158, 11, 0.07);
+    --danger-text: #dc2626;
+    --error: #dc2626;
+    /* Acento por defecto (indigo) en claro: tonos más profundos para contraste AA */
+    --primary: #5b54e8;
+    --primary-hover: #4a43d4;
+    --accent: #5b54e8;
+    --accent-hover: #4a43d4;
+    --pill-bg: #5b54e8;
+    --pill-bg-hover: #4a43d4;
+    --pill-text: #ffffff;
+    --primary-text: var(--primary-hover);
+    --nav-active-bg: color-mix(in srgb, var(--primary) 11%, transparent);
+    --nav-active-text: var(--primary-hover);
+    --link-color: var(--primary-hover);
+    --link-hover: var(--primary);
+    --accent-fav: #d97706;
+    --accent-bookmark: #2563eb;
+    --accent-reblog: #059669;
+}
+html[data-ui-theme="mastodon"][data-color-mode="light"][data-accent="lime"] {
+    --primary: #4d7c0f;
+    --primary-hover: #3f6212;
+    --accent: #4d7c0f;
+    --accent-hover: #3f6212;
+    --pill-bg: #4d7c0f;
+    --pill-bg-hover: #3f6212;
+}
+html[data-ui-theme="mastodon"][data-color-mode="light"][data-accent="pink"] {
+    --primary: #db2777;
+    --primary-hover: #be185d;
+    --accent: #db2777;
+    --accent-hover: #be185d;
+    --pill-bg: #db2777;
+    --pill-bg-hover: #be185d;
+}
+html[data-ui-theme="mastodon"][data-color-mode="light"][data-accent="orange"] {
+    --primary: #c2410c;
+    --primary-hover: #9a3412;
+    --accent: #c2410c;
+    --accent-hover: #9a3412;
+    --pill-bg: #c2410c;
+    --pill-bg-hover: #9a3412;
+}
+html[data-ui-theme="mastodon"][data-color-mode="light"][data-accent="cyan"] {
+    --primary: #0e7490;
+    --primary-hover: #155e75;
+    --accent: #0e7490;
+    --accent-hover: #155e75;
+    --pill-bg: #0e7490;
+    --pill-bg-hover: #155e75;
+}
+
+/* Modo claro: retoques que no se resuelven solo con tokens */
+html[data-ui-theme="mastodon"][data-color-mode="light"] .main-content {
+    box-shadow: 0 1px 3px var(--shadow-soft);
+}
+html[data-ui-theme="mastodon"][data-color-mode="light"] .m5-popover-menu,
+html[data-ui-theme="mastodon"][data-color-mode="light"] .modal-card,
+html[data-ui-theme="mastodon"][data-color-mode="light"] .modal-content,
+html[data-ui-theme="mastodon"][data-color-mode="light"] .login-card {
+    box-shadow: 0 18px 40px var(--shadow-color);
+}
+html[data-ui-theme="mastodon"][data-color-mode="light"] .m5-mobile-fab {
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+html[data-ui-theme="mastodon"][data-color-mode="light"] .toot-action-btn.btn-reblog:hover,
+html[data-ui-theme="mastodon"][data-color-mode="light"] .toot-action-btn.active-reblog,
+html[data-ui-theme="mastodon"][data-color-mode="light"] .toot-action-btn.active-reblog:hover {
+    color: var(--accent-reblog);
+}
+
+/* Alto contraste */
+html[data-ui-theme="mastodon"][data-contrast="high"] {
+    --border-color: rgba(255, 255, 255, 0.32);
+    --border-strong: rgba(255, 255, 255, 0.5);
+    --text-color: #ffffff;
+    --text-muted: #d1d5db;
+    --nav-text: #f3f4f6;
+    --surface-hover: rgba(255, 255, 255, 0.1);
+    --surface-active: rgba(255, 255, 255, 0.16);
+}
+
+html[data-ui-theme="mastodon"][data-color-mode="light"][data-contrast="high"] {
+    --border-color: rgba(0, 0, 0, 0.35);
+    --border-strong: rgba(0, 0, 0, 0.55);
+    --text-color: #000000;
+    --text-muted: #1f2937;
+    --nav-text: #111827;
+    --surface-hover: rgba(15, 23, 42, 0.08);
+    --surface-active: rgba(15, 23, 42, 0.14);
+}
+
+/* ==========================================================================
+   Account Preferences (#tab-profile) con estética Mastodon 5.0
+   ========================================================================== */
+html[data-ui-theme="mastodon"] #tab-profile {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    margin: 0;
+    box-shadow: none;
+}
+
+html[data-ui-theme="mastodon"] #tab-profile > div:first-child {
+    padding: 16px 20px 0 20px !important;
+    margin-bottom: 0 !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+}
+
+html[data-ui-theme="mastodon"] #tab-profile .pill-toggle-group {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    display: flex !important;
+    width: 100% !important;
+    overflow-x: auto;
+}
+
+html[data-ui-theme="mastodon"] #tab-profile .profile-subtab-btn {
+    flex: 1 0 auto;
+    justify-content: center !important;
+    border-radius: 0 !important;
+    padding: 12px 10px !important;
+    border-bottom: 2px solid transparent !important;
+    color: var(--text-muted) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+html[data-ui-theme="mastodon"] #tab-profile .profile-subtab-btn:hover {
+    background: var(--surface-hover) !important;
+    color: var(--text-color) !important;
+}
+
+html[data-ui-theme="mastodon"] #tab-profile .profile-subtab-btn.active {
+    background: transparent !important;
+    color: var(--text-color) !important;
+    border-bottom-color: var(--primary) !important;
+    box-shadow: none !important;
+    font-weight: 700 !important;
+}
+
+html[data-ui-theme="mastodon"] #subtab-content-profile-edit,
+html[data-ui-theme="mastodon"] #subtab-content-profile-privacy,
+html[data-ui-theme="mastodon"] #subtab-content-profile-appearance,
+html[data-ui-theme="mastodon"] #subtab-content-profile-import {
+    padding: 20px;
+}
+
+html[data-ui-theme="mastodon"] #tab-profile input[type="text"],
+html[data-ui-theme="mastodon"] #tab-profile input[type="file"],
+html[data-ui-theme="mastodon"] #tab-profile textarea,
+html[data-ui-theme="mastodon"] #tab-profile select {
+    background: var(--surface-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    color: var(--text-color);
+}
+
+html[data-ui-theme="mastodon"] #tab-profile input[type="text"]:focus,
+html[data-ui-theme="mastodon"] #tab-profile textarea:focus,
+html[data-ui-theme="mastodon"] #tab-profile select:focus {
+    border-color: var(--primary);
+    outline: none;
+}
+
+html[data-ui-theme="mastodon"] #tab-profile input[type="radio"],
+html[data-ui-theme="mastodon"] #tab-profile input[type="checkbox"] {
+    accent-color: var(--primary);
+}
+
+html[data-ui-theme="mastodon"] #tab-profile button[type="submit"] {
+    background: var(--pill-bg) !important;
+    color: var(--pill-text) !important;
+    border-radius: 9999px !important;
+    font-weight: 700 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background-image: none !important;
+}
+
+html[data-ui-theme="mastodon"] #tab-profile button[type="submit"]:hover {
+    background: var(--pill-bg-hover) !important;
+    color: var(--pill-text) !important;
+}
