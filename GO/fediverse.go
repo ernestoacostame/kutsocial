@@ -1,7 +1,13 @@
 package main
 
 import (
+	"crypto"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"net/http"
@@ -296,4 +302,93 @@ func (app *App) enqueueStatusDeleteJob(acc *Account, uri string) {
 			}
 		}
 	}
+}
+
+func (app *App) verifyInboundHTTPSignature(r *http.Request, body []byte) bool {
+	sigHdr := r.Header.Get("Signature")
+	if sigHdr == "" {
+		return true
+	}
+	params := map[string]string{}
+	for _, part := range strings.Split(sigHdr, ",") {
+		kv := strings.SplitN(strings.TrimSpace(part), "=", 2)
+		if len(kv) == 2 {
+			params[strings.ToLower(strings.TrimSpace(kv[0]))] = strings.Trim(strings.TrimSpace(kv[1]), `"`)
+		}
+	}
+	keyID := params["keyid"]
+	sigB64 := params["signature"]
+	hdrList := params["headers"]
+	if keyID == "" || sigB64 == "" {
+		return false
+	}
+	if hdrList == "" {
+		hdrList = "date"
+	}
+	sigBytes, err := base64.StdEncoding.DecodeString(sigB64)
+	if err != nil {
+		return false
+	}
+
+	// Verify Digest if signed
+	if dig := r.Header.Get("Digest"); dig != "" {
+		sum := sha256.Sum256(body)
+		expected := "SHA-256=" + base64.StdEncoding.EncodeToString(sum[:])
+		if !strings.EqualFold(dig, expected) {
+			return false
+		}
+	}
+
+	actorURL := strings.Split(keyID, "#")[0]
+	var pubPEM string
+	_ = app.store.db.QueryRow(app.store.rebind(`SELECT COALESCE(public_key,'') FROM accounts WHERE url = ? LIMIT 1`), actorURL).Scan(&pubPEM)
+	if pubPEM == "" {
+		req, _ := http.NewRequest(http.MethodGet, actorURL, nil)
+		req.Header.Set("Accept", "application/activity+json, application/ld+json")
+		if resp, err := (&http.Client{Timeout: 8 * time.Second}).Do(req); err == nil {
+			defer resp.Body.Close()
+			var actor struct {
+				PublicKey struct {
+					PublicKeyPem string `json:"publicKeyPem"`
+				} `json:"publicKey"`
+			}
+			if json.NewDecoder(io.LimitReader(resp.Body, 512*1024)).Decode(&actor) == nil {
+				pubPEM = actor.PublicKey.PublicKeyPem
+			}
+		}
+	}
+	if pubPEM == "" {
+		return false
+	}
+	block, _ := pem.Decode([]byte(pubPEM))
+	if block == nil {
+		return false
+	}
+	pubAny, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return false
+	}
+	pubRSA, ok := pubAny.(*rsa.PublicKey)
+	if !ok {
+		return false
+	}
+
+	var lines []string
+	for _, h := range strings.Fields(hdrList) {
+		hl := strings.ToLower(h)
+		if hl == "(request-target)" {
+			lines = append(lines, fmt.Sprintf("(request-target): %s %s", strings.ToLower(r.Method), r.URL.RequestURI()))
+		} else if hl == "host" {
+			host := r.Header.Get("Host")
+			if host == "" {
+				host = r.Host
+			}
+			lines = append(lines, "host: "+host)
+		} else {
+			lines = append(lines, hl+": "+r.Header.Get(h))
+		}
+	}
+	signingStr := strings.Join(lines, "\n")
+	digest := sha256.Sum256([]byte(signingStr))
+	return rsa.VerifyPKCS1v15(pubRSA, crypto.SHA256, digest[:], sigBytes) == nil
 }

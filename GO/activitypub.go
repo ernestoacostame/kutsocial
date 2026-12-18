@@ -154,8 +154,17 @@ func (app *App) handleStatusNote(w http.ResponseWriter, r *http.Request, usernam
 }
 
 func (app *App) handleInbox(w http.ResponseWriter, r *http.Request, targetUsername string) {
+	rawBody, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
+	if err != nil {
+		http.Error(w, "Bad body", http.StatusBadRequest)
+		return
+	}
+	if !app.verifyInboundHTTPSignature(r, rawBody) {
+		http.Error(w, "Invalid HTTP Signature", http.StatusUnauthorized)
+		return
+	}
 	var act map[string]any
-	if err := json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&act); err != nil {
+	if err := json.Unmarshal(rawBody, &act); err != nil {
 		http.Error(w, "Bad JSON", http.StatusBadRequest)
 		return
 	}

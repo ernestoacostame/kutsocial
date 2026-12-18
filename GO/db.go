@@ -201,21 +201,23 @@ func (s *Store) formatAccount(a *Account) {
 	}
 }
 
-const accountCols = `id, username, COALESCE(domain,''), COALESCE(email,''), COALESCE(password_hash,''), COALESCE(display_name,username), COALESCE(note,''), COALESCE(avatar,''), COALESCE(header,''), COALESCE(public_key,''), COALESCE(private_key,''), COALESCE(inbox_url,''), COALESCE(created_at,''), COALESCE(role,'user'), COALESCE(otp_secret,''), COALESCE(fields,'[]'), COALESCE(also_known_as,'[]'), COALESCE(locked,0), COALESCE(discoverable,1), COALESCE(searchable,1), COALESCE(indexable,1), COALESCE(show_source,0), COALESCE(bot,0), COALESCE(followers_count,0), COALESCE(following_count,0), COALESCE(statuses_count,0), COALESCE(email_notifications,0), COALESCE(smtp_host,''), COALESCE(smtp_port,587), COALESCE(smtp_user,''), COALESCE(smtp_pass,''), COALESCE(smtp_from,''), COALESCE(attribution_domains,'')`
+const accountCols = `id, username, COALESCE(domain,''), COALESCE(email,''), COALESCE(password_hash,''), COALESCE(display_name,username), COALESCE(note,''), COALESCE(avatar,''), COALESCE(header,''), COALESCE(public_key,''), COALESCE(private_key,''), COALESCE(inbox_url,''), created_at, COALESCE(role,'user'), COALESCE(otp_secret,''), COALESCE(fields,'[]'), COALESCE(also_known_as,'[]'), COALESCE(locked,0), COALESCE(discoverable,1), COALESCE(searchable,1), COALESCE(indexable,1), COALESCE(show_source,0), COALESCE(bot,0), COALESCE(followers_count,0), COALESCE(following_count,0), COALESCE(statuses_count,0), COALESCE(email_notifications,0), COALESCE(smtp_host,''), COALESCE(smtp_port,587), COALESCE(smtp_user,''), COALESCE(smtp_pass,''), COALESCE(smtp_from,''), COALESCE(attribution_domains,'')`
 
 func scanAccount(row interface{ Scan(...any) error }) (*Account, error) {
 	var a Account
+	var createdNull sql.NullString
 	var locked, disc, srch, idx, src, bot, emNotif int
 	if err := row.Scan(
 		&a.ID, &a.Username, &a.Domain, &a.Email, &a.PasswordHash, &a.DisplayName,
 		&a.Note, &a.Avatar, &a.Header, &a.PublicKey, &a.PrivateKey, &a.InboxURL,
-		&a.CreatedAt, &a.Role, &a.OTPSecret, &a.FieldsJSON, &a.AlsoKnownAsJSON,
+		&createdNull, &a.Role, &a.OTPSecret, &a.FieldsJSON, &a.AlsoKnownAsJSON,
 		&locked, &disc, &srch, &idx, &src, &bot,
 		&a.FollowersCnt, &a.FollowingCnt, &a.StatusesCnt,
 		&emNotif, &a.SMTPHost, &a.SMTPPort, &a.SMTPUser, &a.SMTPPass, &a.SMTPFrom, &a.AttributionDomains,
 	); err != nil {
 		return nil, err
 	}
+	a.CreatedAt = createdNull.String
 	a.Locked = locked == 1
 	a.Discoverable = disc == 1
 	a.Searchable = srch == 1
@@ -259,7 +261,7 @@ func (s *Store) GetAccountByToken(bearer string) (*Account, error) {
 	}
 	var accID int64
 	th := sha256Hex(token)
-	err := s.db.QueryRow(s.rebind(`SELECT account_id FROM oauth_tokens WHERE token_hash = ? AND (revoked_at IS NULL OR revoked_at = '')`), th).Scan(&accID)
+	err := s.db.QueryRow(s.rebind(`SELECT account_id FROM oauth_tokens WHERE token_hash = ? AND revoked_at IS NULL`), th).Scan(&accID)
 	if err != nil {
 		return nil, err
 	}

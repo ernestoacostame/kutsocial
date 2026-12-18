@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -123,21 +124,24 @@ func (s *Store) HydrateStatus(viewerID int64, st *Status) {
 
 func (s *Store) GetStatusByID(id int64, viewerID int64) (*Status, error) {
 	row := s.db.QueryRow(s.rebind(`
-		SELECT st.id, st.uri, st.content, st.visibility, COALESCE(st.created_at,''), COALESCE(st.spoiler_text,''), COALESCE(st.sensitive,0), st.in_reply_to_id, COALESCE(st.media_attachments,'[]'),
-		       a.id, a.username, COALESCE(a.domain,''), COALESCE(a.display_name,a.username), COALESCE(a.note,''), COALESCE(a.avatar,''), COALESCE(a.header,''), COALESCE(a.created_at,'')
+		SELECT st.id, st.uri, st.content, st.visibility, st.created_at, COALESCE(st.spoiler_text,''), COALESCE(st.sensitive,0), st.in_reply_to_id, COALESCE(st.media_attachments,'[]'),
+		       a.id, a.username, COALESCE(a.domain,''), COALESCE(a.display_name,a.username), COALESCE(a.note,''), COALESCE(a.avatar,''), COALESCE(a.header,''), a.created_at
 		FROM statuses st
 		JOIN accounts a ON a.id = st.account_id
 		WHERE st.id = ?
 	`), id)
 	var st Status
 	var a Account
+	var stCreatedNull, aCreatedNull sql.NullString
 	var sens int
 	var replyID sql.NullInt64
 	var mediaRaw string
-	if err := row.Scan(&st.ID, &st.URI, &st.Content, &st.Visibility, &st.CreatedAt, &st.SpoilerText, &sens, &replyID, &mediaRaw,
-		&a.ID, &a.Username, &a.Domain, &a.DisplayName, &a.Note, &a.Avatar, &a.Header, &a.CreatedAt); err != nil {
+	if err := row.Scan(&st.ID, &st.URI, &st.Content, &st.Visibility, &stCreatedNull, &st.SpoilerText, &sens, &replyID, &mediaRaw,
+		&a.ID, &a.Username, &a.Domain, &a.DisplayName, &a.Note, &a.Avatar, &a.Header, &aCreatedNull); err != nil {
 		return nil, err
 	}
+	st.CreatedAt = stCreatedNull.String
+	a.CreatedAt = aCreatedNull.String
 	s.formatAccount(&a)
 	st.Account = a
 	st.Sensitive = sens == 1
@@ -334,13 +338,26 @@ func (app *App) handleExtendedAPI(w http.ResponseWriter, r *http.Request) bool {
 		}
 		_, _ = io.Copy(out, io.LimitReader(f, 64<<20))
 		_ = out.Close()
-		relURL := fmt.Sprintf("https://%s/data/uploads/%s/%s", app.cfg.Domain, ym, fname)
 		mediaType := "image"
-		if ext == ".mp4" || ext == ".webm" || ext == ".mov" {
+		if ext == ".mp4" || ext == ".webm" || ext == ".mov" || ext == ".avi" || ext == ".mkv" || ext == ".m4v" {
 			mediaType = "video"
+			if ff, err := exec.LookPath("ffmpeg"); err == nil {
+				mp4Name := strings.TrimSuffix(fname, ext) + ".mp4"
+				mp4Path := filepath.Join(dir, mp4Name)
+				if mp4Path == dstPath {
+					mp4Path = filepath.Join(dir, "tr_"+mp4Name)
+					mp4Name = "tr_" + mp4Name
+				}
+				cmd := exec.Command(ff, "-y", "-i", dstPath, "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart", mp4Path)
+				if cmd.Run() == nil {
+					_ = os.Remove(dstPath)
+					fname = mp4Name
+				}
+			}
 		} else if ext == ".mp3" || ext == ".ogg" || ext == ".wav" {
 			mediaType = "audio"
 		}
+		relURL := fmt.Sprintf("https://%s/data/uploads/%s/%s", app.cfg.Domain, ym, fname)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"id":          randHex(8),
 			"type":        mediaType,
@@ -369,13 +386,15 @@ func (app *App) handleExtendedAPI(w http.ResponseWriter, r *http.Request) bool {
 			}
 			_, _ = app.store.db.Exec(app.store.rebind(`UPDATE polls SET votes_count = votes_count + ?, voters_count = voters_count + 1 WHERE id = ?`), len(body.Choices), pollID)
 		}
-		var optsRaw, exp string
+		var optsRaw string
+		var expNull sql.NullString
 		var mult, vc, vtc int
-		if err := app.store.db.QueryRow(app.store.rebind(`SELECT options, multiple, COALESCE(expires_at,''), votes_count, voters_count FROM polls WHERE id = ?`), pollID).
-			Scan(&optsRaw, &mult, &exp, &vc, &vtc); err != nil {
+		if err := app.store.db.QueryRow(app.store.rebind(`SELECT options, multiple, expires_at, votes_count, voters_count FROM polls WHERE id = ?`), pollID).
+			Scan(&optsRaw, &mult, &expNull, &vc, &vtc); err != nil {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "Poll not found"})
 			return true
 		}
+		exp := expNull.String
 		var opts []any
 		_ = json.Unmarshal([]byte(optsRaw), &opts)
 		writeJSON(w, http.StatusOK, map[string]any{

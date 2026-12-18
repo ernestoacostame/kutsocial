@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -376,8 +377,33 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		case "/admin/backups/create-db":
 			bdir := filepath.Join(app.cfg.DataDir, "data", "backups")
 			_ = os.MkdirAll(bdir, 0o755)
-			if app.cfg.DBDriver == "sqlite" {
-				dst := filepath.Join(bdir, fmt.Sprintf("db-backup-%s.sqlite", time.Now().Format("20060102-150405")))
+			ts := time.Now().Format("20060102-150405")
+			switch app.cfg.DBDriver {
+			case "pgsql":
+				dst := filepath.Join(bdir, fmt.Sprintf("db-backup-%s.sql", ts))
+				cmd := exec.Command("pg_dump", "-h", app.cfg.DBHost, "-p", app.cfg.DBPort, "-U", app.cfg.DBUser, "-f", dst, app.cfg.DBName)
+				cmd.Env = append(os.Environ(), "PGPASSWORD="+app.cfg.DBPass)
+				if err := cmd.Run(); err != nil {
+					http.Redirect(w, r, "/admin/dashboard/backups?err="+err.Error(), http.StatusSeeOther)
+					return
+				}
+			case "mysql":
+				dst := filepath.Join(bdir, fmt.Sprintf("db-backup-%s.sql", ts))
+				bin := "mariadb-dump"
+				if _, err := exec.LookPath(bin); err != nil {
+					bin = "mysqldump"
+				}
+				args := []string{"-h", app.cfg.DBHost, "-P", app.cfg.DBPort, "-u", app.cfg.DBUser}
+				if app.cfg.DBPass != "" {
+					args = append(args, "-p"+app.cfg.DBPass)
+				}
+				args = append(args, app.cfg.DBName, "-r", dst)
+				if err := exec.Command(bin, args...).Run(); err != nil {
+					http.Redirect(w, r, "/admin/dashboard/backups?err="+err.Error(), http.StatusSeeOther)
+					return
+				}
+			default:
+				dst := filepath.Join(bdir, fmt.Sprintf("db-backup-%s.sqlite", ts))
 				_, _ = app.store.db.Exec(`VACUUM INTO '` + strings.ReplaceAll(dst, "'", "''") + `'`)
 			}
 			http.Redirect(w, r, "/admin/dashboard/backups?saved=1", http.StatusSeeOther)
