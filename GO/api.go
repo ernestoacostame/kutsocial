@@ -223,8 +223,52 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, out)
 
-	case p == "/api/v1/custom_emojis" || p == "/api/v1/conversations" || p == "/api/v1/accounts/relationships" || p == "/api/v1/relationships":
+	case p == "/api/v1/custom_emojis" || p == "/api/v1/conversations":
 		writeJSON(w, http.StatusOK, []any{})
+
+	case p == "/api/v1/accounts/relationships" || p == "/api/v1/relationships":
+		viewer := app.currentAPIAccount(r)
+		ids := append([]string{}, r.URL.Query()["id[]"]...)
+		ids = append(ids, r.URL.Query()["id"]...)
+		out := make([]map[string]any, 0, len(ids))
+		for _, rawID := range ids {
+			rawID = strings.TrimSpace(rawID)
+			if rawID == "" {
+				continue
+			}
+			tid, _ := strconv.ParseInt(rawID, 10, 64)
+			var following, followedBy, muting, blocking bool
+			if viewer != nil && tid > 0 {
+				var cnt int
+				_ = app.store.db.QueryRow(app.store.rebind(`SELECT COUNT(*) FROM follows WHERE account_id = ? AND target_account_id = ?`), viewer.ID, tid).Scan(&cnt)
+				following = cnt > 0
+				cnt = 0
+				_ = app.store.db.QueryRow(app.store.rebind(`SELECT COUNT(*) FROM follows WHERE account_id = ? AND target_account_id = ?`), tid, viewer.ID).Scan(&cnt)
+				followedBy = cnt > 0
+				cnt = 0
+				_ = app.store.db.QueryRow(app.store.rebind(`SELECT COUNT(*) FROM user_mutes WHERE account_id = ? AND target_account_id = ?`), viewer.ID, tid).Scan(&cnt)
+				muting = cnt > 0
+				cnt = 0
+				_ = app.store.db.QueryRow(app.store.rebind(`SELECT COUNT(*) FROM user_blocks WHERE account_id = ? AND target_account_id = ?`), viewer.ID, tid).Scan(&cnt)
+				blocking = cnt > 0
+			}
+			out = append(out, map[string]any{
+				"id":                   rawID,
+				"following":            following,
+				"showing_reblogs":      true,
+				"notifying":            false,
+				"followed_by":          followedBy,
+				"blocking":             blocking,
+				"blocked_by":           false,
+				"muting":               muting,
+				"muting_notifications": muting,
+				"requested":            false,
+				"domain_blocking":      false,
+				"endorsed":             false,
+				"note":                 "",
+			})
+		}
+		writeJSON(w, http.StatusOK, out)
 
 	case p == "/api/v1/markers":
 		writeJSON(w, http.StatusOK, map[string]any{})
