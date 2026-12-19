@@ -93,6 +93,79 @@ func (app *App) readBodyParams(r *http.Request) map[string]string {
 	return out
 }
 
+func (s *Store) HydrateStatuses(viewerID int64, items []Status) {
+	if len(items) == 0 {
+		return
+	}
+	if len(items) == 1 {
+		s.HydrateStatus(viewerID, &items[0])
+		return
+	}
+	idxByID := make(map[int64]int, len(items))
+	args := make([]any, len(items))
+	phs := make([]string, len(items))
+	for i := range items {
+		idxByID[items[i].ID] = i
+		args[i] = items[i].ID
+		phs[i] = "?"
+		if items[i].MediaAttachments == nil {
+			items[i].MediaAttachments = []any{}
+		}
+		if items[i].Mentions == nil {
+			items[i].Mentions = []any{}
+		}
+		if items[i].Tags == nil {
+			items[i].Tags = []any{}
+		}
+	}
+	inClause := strings.Join(phs, ",")
+
+	countInto := func(q string, apply func(*Status, int)) {
+		rows, err := s.db.Query(s.rebind(q), args...)
+		if err != nil {
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var sid int64
+			var cnt int
+			if rows.Scan(&sid, &cnt) == nil {
+				if idx, ok := idxByID[sid]; ok {
+					apply(&items[idx], cnt)
+				}
+			}
+		}
+	}
+
+	countInto(`SELECT status_id, COUNT(*) FROM reblogs WHERE status_id IN (`+inClause+`) GROUP BY status_id`, func(st *Status, c int) { st.ReblogsCount = c })
+	countInto(`SELECT status_id, COUNT(*) FROM favourites WHERE status_id IN (`+inClause+`) GROUP BY status_id`, func(st *Status, c int) { st.FavouritesCount = c })
+	countInto(`SELECT in_reply_to_id, COUNT(*) FROM statuses WHERE in_reply_to_id IN (`+inClause+`) GROUP BY in_reply_to_id`, func(st *Status, c int) { st.RepliesCount = c })
+
+	if viewerID > 0 {
+		vArgs := make([]any, 0, len(args)+1)
+		vArgs = append(vArgs, viewerID)
+		vArgs = append(vArgs, args...)
+		flagInto := func(q string, apply func(*Status)) {
+			rows, err := s.db.Query(s.rebind(q), vArgs...)
+			if err != nil {
+				return
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var sid int64
+				if rows.Scan(&sid) == nil {
+					if idx, ok := idxByID[sid]; ok {
+						apply(&items[idx])
+					}
+				}
+			}
+		}
+		flagInto(`SELECT status_id FROM favourites WHERE account_id = ? AND status_id IN (`+inClause+`)`, func(st *Status) { st.Favourited = true })
+		flagInto(`SELECT status_id FROM bookmarks WHERE account_id = ? AND status_id IN (`+inClause+`)`, func(st *Status) { st.Bookmarked = true })
+		flagInto(`SELECT status_id FROM reblogs WHERE account_id = ? AND status_id IN (`+inClause+`)`, func(st *Status) { st.Reblogged = true })
+	}
+}
+
 func (s *Store) HydrateStatus(viewerID int64, st *Status) {
 	if st == nil {
 		return

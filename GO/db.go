@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+	"time"
 
 	_ "github.com/go-sql-driver/mysql"
 	_ "github.com/lib/pq"
@@ -101,6 +102,14 @@ func OpenStore(cfg *Config) (*Store, error) {
 	}
 	if err := db.Ping(); err != nil {
 		return nil, err
+	}
+	if cfg.DBDriver == "sqlite" {
+		db.SetMaxOpenConns(4)
+		db.SetMaxIdleConns(4)
+	} else {
+		db.SetMaxOpenConns(25)
+		db.SetMaxIdleConns(10)
+		db.SetConnMaxLifetime(5 * time.Minute)
 	}
 	st := &Store{db: db, driver: cfg.DBDriver, domain: cfg.Domain}
 	if err := st.EnsureSchema(); err != nil {

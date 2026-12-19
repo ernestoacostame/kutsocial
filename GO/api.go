@@ -323,9 +323,7 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
 		}
-		for i := range items {
-			app.store.HydrateStatus(viewerID, &items[i])
-		}
+		app.store.HydrateStatuses(viewerID, items)
 		writeJSON(w, http.StatusOK, items)
 
 	case p == "/api/v1/statuses" || p == "/api/v2/statuses":
