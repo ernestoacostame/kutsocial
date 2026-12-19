@@ -2,17 +2,75 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"embed"
 	"encoding/json"
 	"html/template"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 )
 
 //go:embed web/templates/*.html static/* static/fonts/* static/js/*
 var tmplFS embed.FS
+
+type cachedAsset struct {
+	raw     []byte
+	gz      []byte
+	ctype   string
+}
+
+var (
+	assetCacheMu sync.RWMutex
+	assetCache   = map[string]cachedAsset{}
+)
+
+func serveEmbeddedAssetGzip(w http.ResponseWriter, r *http.Request, embedPath string) bool {
+	assetCacheMu.RLock()
+	ent, ok := assetCache[embedPath]
+	assetCacheMu.RUnlock()
+	if !ok {
+		raw, err := tmplFS.ReadFile(embedPath)
+		if err != nil {
+			return false
+		}
+		ct := mime.TypeByExtension(filepath.Ext(embedPath))
+		if ct == "" {
+			ct = "application/octet-stream"
+		}
+		if strings.HasPrefix(embedPath, "static/") && strings.HasSuffix(embedPath, ".js") {
+			ct = "application/javascript; charset=utf-8"
+		} else if strings.HasSuffix(embedPath, ".css") {
+			ct = "text/css; charset=utf-8"
+		} else if strings.HasSuffix(embedPath, ".svg") {
+			ct = "image/svg+xml"
+		}
+		var gzBuf bytes.Buffer
+		gw, _ := gzip.NewWriterLevel(&gzBuf, gzip.BestSpeed)
+		_, _ = gw.Write(raw)
+		_ = gw.Close()
+		ent = cachedAsset{raw: raw, gz: gzBuf.Bytes(), ctype: ct}
+		assetCacheMu.Lock()
+		assetCache[embedPath] = ent
+		assetCacheMu.Unlock()
+	}
+	w.Header().Set("Content-Type", ent.ctype)
+	w.Header().Set("Vary", "Accept-Encoding")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") && len(ent.gz) < len(ent.raw) {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Set("Content-Length", strconv.Itoa(len(ent.gz)))
+		_, _ = w.Write(ent.gz)
+		return true
+	}
+	w.Header().Set("Content-Length", strconv.Itoa(len(ent.raw)))
+	_, _ = w.Write(ent.raw)
+	return true
+}
 
 type App struct {
 	cfg   *Config
@@ -92,13 +150,10 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"/kutsocial_logo.svg":        {"kutsocial_logo.svg", "static/kutsocial_logo.svg"},
 	}
 	if pair, ok := fastAssets[p]; ok {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
-		if _, err := tmplFS.Open(pair[1]); err == nil {
-			r2 := r.Clone(r.Context())
-			r2.URL.Path = "/" + pair[1]
-			http.FileServer(http.FS(tmplFS)).ServeHTTP(w, r2)
+		if serveEmbeddedAssetGzip(w, r, pair[1]) {
 			return
 		}
+		w.Header().Set("Cache-Control", "public, max-age=86400")
 		fp := filepath.Join(app.cfg.DataDir, pair[0])
 		if _, err := os.Stat(fp); err == nil {
 			http.ServeFile(w, r, fp)

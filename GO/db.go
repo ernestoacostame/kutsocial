@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	_ "github.com/go-sql-driver/mysql"
@@ -75,10 +76,18 @@ type Status struct {
 	Reblogged        bool    `json:"reblogged"`
 }
 
+type optCacheEntry struct {
+	val       string
+	ok        bool
+	expiresAt time.Time
+}
+
 type Store struct {
-	db     *sql.DB
-	driver string
-	domain string
+	db       *sql.DB
+	driver   string
+	domain   string
+	optMu    sync.RWMutex
+	optCache map[string]optCacheEntry
 }
 
 func OpenStore(cfg *Config) (*Store, error) {
@@ -184,12 +193,38 @@ func (s *Store) rebind(q string) string {
 }
 
 func (s *Store) GetOption(key, def string) string {
+	now := time.Now()
+	s.optMu.RLock()
+	if s.optCache != nil {
+		if ent, exists := s.optCache[key]; exists && now.Before(ent.expiresAt) {
+			s.optMu.RUnlock()
+			if !ent.ok {
+				return def
+			}
+			return ent.val
+		}
+	}
+	s.optMu.RUnlock()
+
 	var val sql.NullString
 	err := s.db.QueryRow(s.rebind(`SELECT value FROM options WHERE `+s.keyCol()+` = ?`), key).Scan(&val)
-	if err != nil || !val.Valid {
+	ok := err == nil && val.Valid
+	s.optMu.Lock()
+	if s.optCache == nil {
+		s.optCache = make(map[string]optCacheEntry, 16)
+	}
+	s.optCache[key] = optCacheEntry{val: val.String, ok: ok, expiresAt: now.Add(30 * time.Second)}
+	s.optMu.Unlock()
+	if !ok {
 		return def
 	}
 	return val.String
+}
+
+func (s *Store) InvalidateOptionCache() {
+	s.optMu.Lock()
+	s.optCache = nil
+	s.optMu.Unlock()
 }
 
 func (s *Store) formatAccount(a *Account) {
