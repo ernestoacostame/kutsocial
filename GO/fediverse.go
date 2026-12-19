@@ -143,6 +143,122 @@ func (app *App) isDomainBlocked(domain string) bool {
 	return cnt > 0
 }
 
+func (app *App) fetchCollectionTotalItems(client *http.Client, colURL string) (int, bool) {
+	if colURL == "" {
+		return 0, false
+	}
+	req, err := http.NewRequest(http.MethodGet, colURL, nil)
+	if err != nil {
+		return 0, false
+	}
+	req.Header.Set("Accept", "application/activity+json, application/ld+json")
+	resp, err := client.Do(req)
+	if err != nil || resp.StatusCode >= 400 {
+		if resp != nil {
+			resp.Body.Close()
+		}
+		return 0, false
+	}
+	defer resp.Body.Close()
+	var col struct {
+		TotalItems *int `json:"totalItems"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&col) != nil || col.TotalItems == nil {
+		return 0, false
+	}
+	return *col.TotalItems, true
+}
+
+func (app *App) refreshRemoteActor(actorURL string, existingID int64) (*Account, error) {
+	if actorURL == "" {
+		return nil, fmt.Errorf("empty actor url")
+	}
+	client := &http.Client{Timeout: 8 * time.Second}
+	req, err := http.NewRequest(http.MethodGet, actorURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/activity+json, application/ld+json")
+	ar, err := client.Do(req)
+	if err != nil || ar.StatusCode >= 400 {
+		if ar != nil {
+			ar.Body.Close()
+		}
+		return nil, fmt.Errorf("actor fetch failed")
+	}
+	defer ar.Body.Close()
+	var actor struct {
+		ID                string `json:"id"`
+		PreferredUsername string `json:"preferredUsername"`
+		Name              string `json:"name"`
+		Summary           string `json:"summary"`
+		Inbox             string `json:"inbox"`
+		Followers         string `json:"followers"`
+		Following         string `json:"following"`
+		Outbox            string `json:"outbox"`
+		Icon              struct {
+			URL string `json:"url"`
+		} `json:"icon"`
+		Image struct {
+			URL string `json:"url"`
+		} `json:"image"`
+		PublicKey struct {
+			PublicKeyPem string `json:"publicKeyPem"`
+		} `json:"publicKey"`
+	}
+	if json.NewDecoder(io.LimitReader(ar.Body, 512*1024)).Decode(&actor) != nil {
+		return nil, fmt.Errorf("invalid actor json")
+	}
+	if actor.ID == "" {
+		actor.ID = actorURL
+	}
+	u, _ := url.Parse(actor.ID)
+	dom := ""
+	if u != nil {
+		dom = strings.ToLower(u.Host)
+	}
+	uname := actor.PreferredUsername
+	if uname == "" && u != nil {
+		parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+		if len(parts) > 0 {
+			uname = parts[len(parts)-1]
+		}
+	}
+	if actor.Name == "" {
+		actor.Name = uname
+	}
+	followersCnt, hasFollowers := app.fetchCollectionTotalItems(client, actor.Followers)
+	followingCnt, hasFollowing := app.fetchCollectionTotalItems(client, actor.Following)
+	statusesCnt, hasStatuses := app.fetchCollectionTotalItems(client, actor.Outbox)
+
+	if existingID > 0 {
+		_, err = app.store.db.Exec(app.store.rebind(
+			`UPDATE accounts SET display_name = ?, note = ?, avatar = ?, header = ?, public_key = ?, inbox_url = ?, url = ? WHERE id = ?`,
+		), actor.Name, actor.Summary, actor.Icon.URL, actor.Image.URL, actor.PublicKey.PublicKeyPem, actor.Inbox, actor.ID, existingID)
+		if hasFollowers {
+			_, _ = app.store.db.Exec(app.store.rebind(`UPDATE accounts SET followers_count = ? WHERE id = ?`), followersCnt, existingID)
+		}
+		if hasFollowing {
+			_, _ = app.store.db.Exec(app.store.rebind(`UPDATE accounts SET following_count = ? WHERE id = ?`), followingCnt, existingID)
+		}
+		if hasStatuses {
+			_, _ = app.store.db.Exec(app.store.rebind(`UPDATE accounts SET statuses_count = ? WHERE id = ?`), statusesCnt, existingID)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return app.store.GetAccountByID(existingID)
+	}
+	id, err := app.store.insertReturningID(
+		`INSERT INTO accounts (username, domain, display_name, note, avatar, header, public_key, inbox_url, url, followers_count, following_count, statuses_count, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		uname, dom, actor.Name, actor.Summary, actor.Icon.URL, actor.Image.URL, actor.PublicKey.PublicKeyPem, actor.Inbox, actor.ID, followersCnt, followingCnt, statusesCnt, time.Now().UTC().Format(time.RFC3339),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return app.store.GetAccountByID(id)
+}
+
 func (app *App) resolveRemoteActor(acct string) (*Account, error) {
 	acct = strings.TrimPrefix(strings.TrimSpace(acct), "@")
 	parts := strings.SplitN(acct, "@", 2)
@@ -154,6 +270,11 @@ func (app *App) resolveRemoteActor(acct string) (*Account, error) {
 		return nil, fmt.Errorf("domain blocked")
 	}
 	if existing, err := app.store.GetAccountByUsername(uname, dom); err == nil {
+		if existing.URL != "" && (existing.Avatar == "" || existing.Header == "" || existing.FollowersCnt == 0) {
+			if refreshed, rErr := app.refreshRemoteActor(existing.URL, existing.ID); rErr == nil {
+				return refreshed, nil
+			}
+		}
 		return existing, nil
 	}
 
@@ -184,46 +305,7 @@ func (app *App) resolveRemoteActor(acct string) (*Account, error) {
 	if actorURL == "" {
 		return nil, fmt.Errorf("no self link")
 	}
-	req, _ := http.NewRequest(http.MethodGet, actorURL, nil)
-	req.Header.Set("Accept", "application/activity+json, application/ld+json")
-	ar, err := client.Do(req)
-	if err != nil || ar.StatusCode >= 400 {
-		return nil, fmt.Errorf("actor fetch failed")
-	}
-	defer ar.Body.Close()
-	var actor struct {
-		ID                string `json:"id"`
-		PreferredUsername string `json:"preferredUsername"`
-		Name              string `json:"name"`
-		Summary           string `json:"summary"`
-		Inbox             string `json:"inbox"`
-		Icon              struct {
-			URL string `json:"url"`
-		} `json:"icon"`
-		Image struct {
-			URL string `json:"url"`
-		} `json:"image"`
-		PublicKey struct {
-			PublicKeyPem string `json:"publicKeyPem"`
-		} `json:"publicKey"`
-	}
-	if json.NewDecoder(io.LimitReader(ar.Body, 512*1024)).Decode(&actor) != nil {
-		return nil, fmt.Errorf("invalid actor json")
-	}
-	if actor.PreferredUsername == "" {
-		actor.PreferredUsername = uname
-	}
-	if actor.Name == "" {
-		actor.Name = actor.PreferredUsername
-	}
-	id, err := app.store.insertReturningID(
-		`INSERT INTO accounts (username, domain, display_name, note, avatar, header, public_key, inbox_url, url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		actor.PreferredUsername, dom, actor.Name, actor.Summary, actor.Icon.URL, actor.Image.URL, actor.PublicKey.PublicKeyPem, actor.Inbox, actor.ID, time.Now().UTC().Format(time.RFC3339),
-	)
-	if err != nil {
-		return nil, err
-	}
-	return app.store.GetAccountByID(id)
+	return app.refreshRemoteActor(actorURL, 0)
 }
 
 func (app *App) enqueueFollowRemote(local, remote *Account, unfollow bool) {

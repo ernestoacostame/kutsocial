@@ -217,10 +217,14 @@ func (app *App) handleInbox(w http.ResponseWriter, r *http.Request, targetUserna
 				var remoteID int64
 				_ = app.store.db.QueryRow(app.store.rebind(`SELECT id FROM accounts WHERE url = ? OR (username = ? AND domain = ?)`), actorURI, uname, dom).Scan(&remoteID)
 				if remoteID == 0 && dom != "" {
-					remoteID, _ = app.store.insertReturningID(
-						`INSERT INTO accounts (username, domain, display_name, url, inbox_url, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-						uname, dom, uname, actorURI, actorURI+"/inbox", time.Now().UTC().Format(time.RFC3339),
-					)
+					if acc, err := app.refreshRemoteActor(actorURI, 0); err == nil && acc != nil {
+						remoteID = acc.ID
+					} else {
+						remoteID, _ = app.store.insertReturningID(
+							`INSERT INTO accounts (username, domain, display_name, url, inbox_url, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+							uname, dom, uname, actorURI, actorURI+"/inbox", time.Now().UTC().Format(time.RFC3339),
+						)
+					}
 				}
 				if remoteID > 0 {
 					sid, err := app.store.insertReturningID(
@@ -279,7 +283,34 @@ func (app *App) handleInbox(w http.ResponseWriter, r *http.Request, targetUserna
 		}
 	} else if typ == "Update" {
 		if obj, ok := act["object"].(map[string]any); ok {
-			if objURI, _ := obj["id"].(string); objURI != "" {
+			objType, _ := obj["type"].(string)
+			objURI, _ := obj["id"].(string)
+			if objURI != "" && (objType == "Person" || objType == "Service" || objType == "Organization" || objType == "Application" || objType == "Group") {
+				var existingID int64
+				_ = app.store.db.QueryRow(app.store.rebind(`SELECT id FROM accounts WHERE url = ?`), objURI).Scan(&existingID)
+				if existingID > 0 {
+					dispName, _ := obj["name"].(string)
+					note, _ := obj["summary"].(string)
+					avatar := ""
+					if ic, ok := obj["icon"].(map[string]any); ok {
+						avatar, _ = ic["url"].(string)
+					}
+					header := ""
+					if im, ok := obj["image"].(map[string]any); ok {
+						header, _ = im["url"].(string)
+					}
+					pubKey := ""
+					if pk, ok := obj["publicKey"].(map[string]any); ok {
+						pubKey, _ = pk["publicKeyPem"].(string)
+					}
+					if dispName != "" || note != "" || avatar != "" || header != "" || pubKey != "" {
+						_, _ = app.store.db.Exec(app.store.rebind(
+							`UPDATE accounts SET display_name = COALESCE(NULLIF(?, ''), display_name), note = ?, avatar = COALESCE(NULLIF(?, ''), avatar), header = COALESCE(NULLIF(?, ''), header), public_key = COALESCE(NULLIF(?, ''), public_key) WHERE id = ?`,
+						), dispName, note, avatar, header, pubKey, existingID)
+					}
+					go app.refreshRemoteActor(objURI, existingID)
+				}
+			} else if objURI != "" {
 				if content, _ := obj["content"].(string); content != "" {
 					_, _ = app.store.db.Exec(app.store.rebind(`UPDATE statuses SET content = ?, edited_at = ? WHERE uri = ?`), content, time.Now().UTC().Format(time.RFC3339), objURI)
 				}
