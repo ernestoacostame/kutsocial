@@ -28,6 +28,7 @@ func randHex(n int) string {
 }
 
 func verifyBcrypt(plain, hash string) bool {
+	hash = strings.TrimSpace(hash)
 	if strings.HasPrefix(hash, "$2y$") || strings.HasPrefix(hash, "$2a$") || strings.HasPrefix(hash, "$2b$") {
 		return bcrypt.CompareHashAndPassword([]byte("$2a$"+hash[4:]), []byte(plain)) == nil
 	}
@@ -130,6 +131,11 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if !verifyBcrypt(params["password"], acc.PasswordHash) {
+				hp := strings.TrimSpace(acc.PasswordHash)
+				if len(hp) > 7 {
+					hp = hp[:7]
+				}
+				log.Printf("[oauth/token] password mismatch user=%q hashPrefix=%q hashLen=%d passLen=%d", loginID, hp, len(acc.PasswordHash), len(params["password"]))
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_grant", "error_description": "Usuario o contraseña incorrectos"})
 				return
 			}
