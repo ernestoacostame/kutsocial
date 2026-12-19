@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 )
 
@@ -23,7 +28,10 @@ func main() {
 	defer store.Close()
 
 	app := NewApp(cfg, store)
-	app.StartWorker()
+	workerCtx, cancelWorker := context.WithCancel(context.Background())
+	defer cancelWorker()
+	app.StartWorkerWithContext(workerCtx)
+
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
 		Handler:           app,
@@ -33,8 +41,22 @@ func main() {
 		IdleTimeout:       120 * time.Second,
 	}
 
-	log.Printf("KutSocial (Go) escuchando en http://%s (driver=%s)", cfg.ListenAddr, cfg.DBDriver)
-	if err := srv.ListenAndServe(); err != nil {
-		log.Fatal(err)
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+
+	go func() {
+		log.Printf("KutSocial (Go) escuchando en http://%s (driver=%s)", cfg.ListenAddr, cfg.DBDriver)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal(err)
+		}
+	}()
+
+	<-stop
+	log.Printf("Apagando KutSocial (Go) de forma segura...")
+	cancelWorker()
+	shutCtx, shutCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer shutCancel()
+	if err := srv.Shutdown(shutCtx); err != nil {
+		log.Printf("Error durante shutdown: %v", err)
 	}
 }

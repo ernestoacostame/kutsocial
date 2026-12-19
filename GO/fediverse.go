@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -412,6 +413,16 @@ func (app *App) enqueueStatusDeleteJob(acc *Account, uri string) {
 	}
 }
 
+type apPubKeyCacheEntry struct {
+	pem       string
+	expiresAt time.Time
+}
+
+var (
+	apPubKeyCacheMu sync.Mutex
+	apPubKeyCache   = map[string]apPubKeyCacheEntry{}
+)
+
 func (app *App) verifyInboundHTTPSignature(r *http.Request, body []byte) bool {
 	sigHdr := r.Header.Get("Signature")
 	if sigHdr == "" {
@@ -433,6 +444,19 @@ func (app *App) verifyInboundHTTPSignature(r *http.Request, body []byte) bool {
 	if hdrList == "" {
 		hdrList = "date"
 	}
+	if dateHdr := r.Header.Get("Date"); dateHdr != "" {
+		if t, err := http.ParseTime(dateHdr); err == nil {
+			diff := time.Since(t)
+			if diff < 0 {
+				diff = -diff
+			}
+			if diff > 12*time.Hour {
+				return false
+			}
+		} else {
+			return false
+		}
+	}
 	sigBytes, err := base64.StdEncoding.DecodeString(sigB64)
 	if err != nil {
 		return false
@@ -449,7 +473,14 @@ func (app *App) verifyInboundHTTPSignature(r *http.Request, body []byte) bool {
 
 	actorURL := strings.Split(keyID, "#")[0]
 	var pubPEM string
-	_ = app.store.db.QueryRow(app.store.rebind(`SELECT COALESCE(public_key,'') FROM accounts WHERE url = ? LIMIT 1`), actorURL).Scan(&pubPEM)
+	apPubKeyCacheMu.Lock()
+	if ent, ok := apPubKeyCache[actorURL]; ok && time.Now().Before(ent.expiresAt) {
+		pubPEM = ent.pem
+	}
+	apPubKeyCacheMu.Unlock()
+	if pubPEM == "" {
+		_ = app.store.db.QueryRow(app.store.rebind(`SELECT COALESCE(public_key,'') FROM accounts WHERE url = ? LIMIT 1`), actorURL).Scan(&pubPEM)
+	}
 	if pubPEM == "" {
 		req, _ := http.NewRequest(http.MethodGet, actorURL, nil)
 		req.Header.Set("Accept", "application/activity+json, application/ld+json")
@@ -468,6 +499,9 @@ func (app *App) verifyInboundHTTPSignature(r *http.Request, body []byte) bool {
 	if pubPEM == "" {
 		return false
 	}
+	apPubKeyCacheMu.Lock()
+	apPubKeyCache[actorURL] = apPubKeyCacheEntry{pem: pubPEM, expiresAt: time.Now().Add(15 * time.Minute)}
+	apPubKeyCacheMu.Unlock()
 	block, _ := pem.Decode([]byte(pubPEM))
 	if block == nil {
 		return false

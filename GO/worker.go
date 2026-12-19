@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
@@ -18,16 +19,32 @@ import (
 	"time"
 )
 
+func parseRSAPrivateKeyPEM(privPEM string) (*rsa.PrivateKey, error) {
+	block, _ := pem.Decode([]byte(privPEM))
+	if block == nil {
+		return nil, fmt.Errorf("invalid PEM")
+	}
+	if priv, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil {
+		return priv, nil
+	}
+	keyAny, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err != nil {
+		return nil, err
+	}
+	rsaKey, ok := keyAny.(*rsa.PrivateKey)
+	if !ok {
+		return nil, fmt.Errorf("not an RSA private key")
+	}
+	return rsaKey, nil
+}
+
 func signHTTPRequest(req *http.Request, body []byte, keyID, privPEM string) {
 	if privPEM == "" || keyID == "" {
 		return
 	}
-	block, _ := pem.Decode([]byte(privPEM))
-	if block == nil {
-		return
-	}
-	priv, err := x509.ParsePKCS1PrivateKey(block.Bytes)
+	priv, err := parseRSAPrivateKeyPEM(privPEM)
 	if err != nil {
+		log.Printf("[KutSocial Sign] failed to parse private key for %s: %v", keyID, err)
 		return
 	}
 	sum := sha256.Sum256(body)
@@ -48,12 +65,21 @@ func signHTTPRequest(req *http.Request, body []byte, keyID, privPEM string) {
 }
 
 func (app *App) StartWorker() {
+	app.StartWorkerWithContext(context.Background())
+}
+
+func (app *App) StartWorkerWithContext(ctx context.Context) {
 	go func() {
 		client := &http.Client{Timeout: 12 * time.Second}
 		ticker := time.NewTicker(10 * time.Second)
 		defer ticker.Stop()
-		for range ticker.C {
-			app.processJobs(client)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				app.processJobs(client)
+			}
 		}
 	}()
 }
@@ -87,6 +113,13 @@ func (app *App) processJobs(client *http.Client) {
 	}
 
 	for _, j := range batch {
+		// Atomic claim to prevent duplicate delivery across overlapping ticks
+		res, cErr := app.store.db.Exec(app.store.rebind(`UPDATE jobs SET status = 'processing' WHERE id = ? AND status = 'pending'`), j.id)
+		if cErr == nil {
+			if aff, _ := res.RowsAffected(); aff == 0 {
+				continue
+			}
+		}
 		bodyBytes := []byte(j.payload)
 		req, err := http.NewRequest(http.MethodPost, j.inbox, bytes.NewReader(bodyBytes))
 		if err != nil {

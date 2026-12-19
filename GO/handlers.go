@@ -123,12 +123,20 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(p, "/data/uploads/") || strings.HasPrefix(p, "/assets/") {
 		baseDir := filepath.Clean(app.cfg.DataDir)
 		rel := strings.TrimPrefix(p, "/")
-		candidates := []string{filepath.Join(baseDir, filepath.Clean(rel))}
+		cleanRel := filepath.Clean(rel)
+		if strings.HasPrefix(cleanRel, "..") || strings.Contains(rel, "\x00") {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		candidates := []string{filepath.Join(baseDir, cleanRel)}
 		if strings.HasPrefix(p, "/data/uploads/") {
-			candidates = append(candidates, filepath.Join(baseDir, filepath.Clean(strings.TrimPrefix(p, "/data/"))))
+			subRel := filepath.Clean(strings.TrimPrefix(p, "/data/"))
+			if !strings.HasPrefix(subRel, "..") {
+				candidates = append(candidates, filepath.Join(baseDir, subRel))
+			}
 		}
 		for _, fp := range candidates {
-			if strings.HasPrefix(fp, baseDir) {
+			if strings.HasPrefix(fp, baseDir+string(filepath.Separator)) {
 				if fi, err := os.Stat(fp); err == nil && !fi.IsDir() {
 					http.ServeFile(w, r, fp)
 					return
