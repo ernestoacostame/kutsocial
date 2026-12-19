@@ -237,9 +237,9 @@ func (s *Store) GetAccountByUsername(username, domain string) (*Account, error) 
 	}
 	var row *sql.Row
 	if domain == "" {
-		row = s.db.QueryRow(s.rebind(`SELECT `+accountCols+` FROM accounts WHERE (LOWER(username) = LOWER(?) OR (email IS NOT NULL AND email != '' AND LOWER(email) = LOWER(?))) AND (domain IS NULL OR domain = '')`), username, username)
+		row = s.db.QueryRow(s.rebind(`SELECT `+accountCols+` FROM accounts WHERE (LOWER(username) = LOWER(?) OR (email IS NOT NULL AND email != '' AND LOWER(email) = LOWER(?))) AND (domain IS NULL OR domain = '') ORDER BY CASE WHEN password_hash IS NOT NULL AND password_hash != '' THEN 0 ELSE 1 END, id ASC LIMIT 1`), username, username)
 	} else {
-		row = s.db.QueryRow(s.rebind(`SELECT `+accountCols+` FROM accounts WHERE LOWER(username) = LOWER(?) AND LOWER(domain) = LOWER(?)`), username, domain)
+		row = s.db.QueryRow(s.rebind(`SELECT `+accountCols+` FROM accounts WHERE LOWER(username) = LOWER(?) AND LOWER(domain) = LOWER(?) ORDER BY id ASC LIMIT 1`), username, domain)
 	}
 	a, err := scanAccount(row)
 	if err != nil {
