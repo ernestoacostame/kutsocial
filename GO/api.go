@@ -102,26 +102,43 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 		var acc *Account
 		var err error
 		if grant == "authorization_code" && params["code"] != "" {
+			code := strings.TrimSpace(params["code"])
+			codeHash := sha256Hex(code)
+			nowUnix := time.Now().Unix()
 			var accID int64
-			err = app.store.db.QueryRow(app.store.rebind(`SELECT account_id FROM oauth_codes WHERE code = ?`), params["code"]).Scan(&accID)
+			err = app.store.db.QueryRow(app.store.rebind(`SELECT account_id FROM oauth_codes WHERE code_hash = ? AND used_at IS NULL AND expires_at >= ?`), codeHash, nowUnix).Scan(&accID)
 			if err == nil {
 				acc, err = app.store.GetAccountByID(accID)
-				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM oauth_codes WHERE code = ?`), params["code"])
+				_, _ = app.store.db.Exec(app.store.rebind(`UPDATE oauth_codes SET used_at = ? WHERE code_hash = ?`), nowUnix, codeHash)
+			} else {
+				err = app.store.db.QueryRow(app.store.rebind(`SELECT account_id FROM oauth_codes WHERE code = ?`), code).Scan(&accID)
+				if err == nil {
+					acc, err = app.store.GetAccountByID(accID)
+					_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM oauth_codes WHERE code = ?`), code)
+				}
 			}
 		} else {
-			acc, err = app.store.GetAccountByUsername(strings.TrimSpace(params["username"]), "")
+			loginID := strings.TrimSpace(params["username"])
+			if strings.HasPrefix(loginID, "@") {
+				loginID = strings.SplitN(strings.TrimPrefix(loginID, "@"), "@", 2)[0]
+			}
+			acc, err = app.store.GetAccountByUsername(loginID, "")
 			if err != nil || !verifyBcrypt(params["password"], acc.PasswordHash) {
-				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_grant"})
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_grant", "error_description": "Usuario o contraseña incorrectos"})
 				return
 			}
 		}
 		if err != nil || acc == nil {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_grant"})
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_grant", "error_description": "Código de autorización inválido, usado o expirado"})
 			return
 		}
 		tok := randHex(32)
-		_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO oauth_tokens (token_hash, client_id, account_id, scopes, created_at) VALUES (?, ?, ?, 'read write follow', ?)`),
-			sha256Hex(tok), params["client_id"], acc.ID, time.Now().UTC().Format(time.RFC3339))
+		expUnix := time.Now().Add(365 * 24 * time.Hour).Unix()
+		if _, insErr := app.store.db.Exec(app.store.rebind(`INSERT INTO oauth_tokens (token_hash, client_id, account_id, scopes, expires_at, created_at) VALUES (?, ?, ?, 'read write follow', ?, ?)`),
+			sha256Hex(tok), params["client_id"], acc.ID, expUnix, time.Now().UTC().Format(time.RFC3339)); insErr != nil {
+			_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO oauth_tokens (token_hash, client_id, account_id, scopes, created_at) VALUES (?, ?, ?, 'read write follow', ?)`),
+				sha256Hex(tok), params["client_id"], acc.ID, time.Now().UTC().Format(time.RFC3339))
+		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"access_token": tok,
 			"token_type":   "Bearer",

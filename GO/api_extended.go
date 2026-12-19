@@ -259,9 +259,13 @@ func (app *App) handleExtendedAPI(w http.ResponseWriter, r *http.Request) bool {
 				return true
 			}
 			code := randHex(24)
-			exp := time.Now().Add(10 * time.Minute).UTC().Format(time.RFC3339)
-			_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO oauth_codes (code, client_id, account_id, redirect_uri, scopes, expires_at) VALUES (?, ?, ?, ?, ?, ?)`),
-				code, cid, acc.ID, redir, scope, exp)
+			expUnix := time.Now().Add(10 * time.Minute).Unix()
+			if _, insErr := app.store.db.Exec(app.store.rebind(`INSERT INTO oauth_codes (code_hash, client_id, account_id, redirect_uri, scopes, expires_at) VALUES (?, ?, ?, ?, ?, ?)`),
+				sha256Hex(code), cid, acc.ID, redir, scope, expUnix); insErr != nil {
+				exp := time.Now().Add(10 * time.Minute).UTC().Format(time.RFC3339)
+				_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO oauth_codes (code, client_id, account_id, redirect_uri, scopes, expires_at) VALUES (?, ?, ?, ?, ?, ?)`),
+					code, cid, acc.ID, redir, scope, exp)
+			}
 			if redir == "" || redir == "urn:ietf:wg:oauth:2.0:oob" {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				_, _ = fmt.Fprintf(w, "<html><body style='font-family:sans-serif;padding:2rem'><h2>Authorization Code</h2><code>%s</code></body></html>", code)

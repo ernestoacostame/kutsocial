@@ -229,12 +229,17 @@ func scanAccount(row interface{ Scan(...any) error }) (*Account, error) {
 }
 
 func (s *Store) GetAccountByUsername(username, domain string) (*Account, error) {
-	username = strings.TrimPrefix(strings.TrimSpace(username), "@")
+	username = strings.TrimSpace(username)
+	if strings.HasPrefix(username, "@") && domain == "" {
+		username = strings.SplitN(strings.TrimPrefix(username, "@"), "@", 2)[0]
+	} else {
+		username = strings.TrimPrefix(username, "@")
+	}
 	var row *sql.Row
 	if domain == "" {
-		row = s.db.QueryRow(s.rebind(`SELECT `+accountCols+` FROM accounts WHERE (username = ? OR email = ?) AND (domain IS NULL OR domain = '')`), username, username)
+		row = s.db.QueryRow(s.rebind(`SELECT `+accountCols+` FROM accounts WHERE (LOWER(username) = LOWER(?) OR (email IS NOT NULL AND email != '' AND LOWER(email) = LOWER(?))) AND (domain IS NULL OR domain = '')`), username, username)
 	} else {
-		row = s.db.QueryRow(s.rebind(`SELECT `+accountCols+` FROM accounts WHERE username = ? AND domain = ?`), username, domain)
+		row = s.db.QueryRow(s.rebind(`SELECT `+accountCols+` FROM accounts WHERE LOWER(username) = LOWER(?) AND LOWER(domain) = LOWER(?)`), username, domain)
 	}
 	a, err := scanAccount(row)
 	if err != nil {
