@@ -117,11 +117,19 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if strings.HasPrefix(p, "/data/uploads/") || strings.HasPrefix(p, "/assets/") {
+		baseDir := filepath.Clean(app.cfg.DataDir)
 		rel := strings.TrimPrefix(p, "/")
-		fp := filepath.Join(app.cfg.DataDir, filepath.Clean(rel))
-		if strings.HasPrefix(fp, app.cfg.DataDir) {
-			http.ServeFile(w, r, fp)
-			return
+		candidates := []string{filepath.Join(baseDir, filepath.Clean(rel))}
+		if strings.HasPrefix(p, "/data/uploads/") {
+			candidates = append(candidates, filepath.Join(baseDir, filepath.Clean(strings.TrimPrefix(p, "/data/"))))
+		}
+		for _, fp := range candidates {
+			if strings.HasPrefix(fp, baseDir) {
+				if fi, err := os.Stat(fp); err == nil && !fi.IsDir() {
+					http.ServeFile(w, r, fp)
+					return
+				}
+			}
 		}
 		http.NotFound(w, r)
 		return
