@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -123,9 +124,31 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 				loginID = strings.SplitN(strings.TrimPrefix(loginID, "@"), "@", 2)[0]
 			}
 			acc, err = app.store.GetAccountByUsername(loginID, "")
-			if err != nil || !verifyBcrypt(params["password"], acc.PasswordHash) {
+			if err != nil {
+				log.Printf("[oauth/token] GetAccountByUsername(%q) error: %v", loginID, err)
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_grant", "error_description": "Usuario o contraseña incorrectos"})
 				return
+			}
+			if !verifyBcrypt(params["password"], acc.PasswordHash) {
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_grant", "error_description": "Usuario o contraseña incorrectos"})
+				return
+			}
+			if strings.TrimSpace(acc.OTPSecret) != "" {
+				otp := strings.TrimSpace(r.Header.Get("X-Mastodon-OTP"))
+				if otp == "" {
+					otp = strings.TrimSpace(params["otp"])
+				}
+				if otp == "" {
+					otp = strings.TrimSpace(params["otp_code"])
+				}
+				if otp == "" {
+					writeJSON(w, http.StatusBadRequest, map[string]string{"error": "two_factor_required", "error_description": "Autenticación de dos factores requerida"})
+					return
+				}
+				if !verifyTOTP(acc.OTPSecret, otp) {
+					writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant", "error_description": "Código 2FA incorrecto o expirado"})
+					return
+				}
 			}
 		}
 		if err != nil || acc == nil {

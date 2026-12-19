@@ -201,7 +201,7 @@ func (s *Store) formatAccount(a *Account) {
 	}
 }
 
-const accountCols = `id, username, COALESCE(domain,''), COALESCE(email,''), COALESCE(password_hash,''), COALESCE(display_name,username), COALESCE(note,''), COALESCE(avatar,''), COALESCE(header,''), COALESCE(public_key,''), COALESCE(private_key,''), COALESCE(inbox_url,''), created_at, COALESCE(role,'user'), COALESCE(otp_secret,''), COALESCE(fields,'[]'), COALESCE(also_known_as,'[]'), COALESCE(locked,0), COALESCE(discoverable,1), COALESCE(searchable,1), COALESCE(indexable,1), COALESCE(show_source,0), COALESCE(bot,0), COALESCE(followers_count,0), COALESCE(following_count,0), COALESCE(statuses_count,0), COALESCE(email_notifications,0), COALESCE(smtp_host,''), COALESCE(smtp_port,587), COALESCE(smtp_user,''), COALESCE(smtp_pass,''), COALESCE(smtp_from,''), COALESCE(attribution_domains,'')`
+const accountCols = `id, username, COALESCE(domain,''), COALESCE(email,''), COALESCE(password_hash,''), COALESCE(display_name,username), COALESCE(note,''), COALESCE(avatar,''), COALESCE(header,''), COALESCE(public_key,''), COALESCE(private_key,''), COALESCE(inbox_url,''), created_at, COALESCE(role,'user'), COALESCE(otp_secret,''), COALESCE(fields,'[]'), COALESCE(also_known_as,'[]'), COALESCE(locked,0), COALESCE(discoverable,1), COALESCE(searchable,1), COALESCE(indexable,1), COALESCE(show_source,0), 0 AS bot, COALESCE(followers_count,0), COALESCE(following_count,0), COALESCE(statuses_count,0), COALESCE(email_notifications,0), COALESCE(smtp_host,''), COALESCE(smtp_port,587), COALESCE(smtp_user,''), COALESCE(smtp_pass,''), COALESCE(smtp_from,''), COALESCE(attribution_domains,'')`
 
 func scanAccount(row interface{ Scan(...any) error }) (*Account, error) {
 	var a Account

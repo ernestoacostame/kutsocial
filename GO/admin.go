@@ -37,7 +37,8 @@ func generateTOTPSecret() string {
 }
 
 func verifyTOTP(secret, code string) bool {
-	code = strings.TrimSpace(code)
+	code = strings.ReplaceAll(strings.TrimSpace(code), " ", "")
+	secret = strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(secret), " ", ""), "=")
 	if len(code) != 6 || secret == "" {
 		return false
 	}
