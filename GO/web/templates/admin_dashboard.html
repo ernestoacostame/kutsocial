@@ -20,7 +20,7 @@
         <a href="/lang/es" style="padding:3px 8px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:700;{{if eq .Lang "es"}}background:var(--primary,#6366f1);color:#fff{{else}}color:var(--text-muted){{end}}">ES</a>
         <a href="/lang/en" style="padding:3px 8px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:700;{{if eq .Lang "en"}}background:var(--primary,#6366f1);color:#fff{{else}}color:var(--text-muted){{end}}">EN</a>
       </div>
-      <a href="/" target="_blank" class="btn-secondary" style="padding:5px 10px;border-radius:6px;text-decoration:none;font-size:13px">{{tr .Lang "view_web"}} ↗</a>
+      <a href="/" target="_blank" class="btn-secondary" style="padding:5px 10px;border-radius:6px;text-decoration:none;font-size:13px">{{tr .Lang "nav_view_web"}} ↗</a>
       <a href="/admin/logout" class="btn-danger" style="padding:5px 10px;border-radius:6px;text-decoration:none;font-size:13px">{{tr .Lang "logout"}}</a>
     </div>
   </header>
@@ -33,7 +33,7 @@
         <a href="/admin/dashboard/users" class="tab-btn {{if eq .Tab "users"}}active{{end}}">👥 {{tr .Lang "admin_tab_users"}}</a>
         <a href="/admin/dashboard/moderation" class="tab-btn {{if eq .Tab "moderation"}}active{{end}}">🛡️ {{tr .Lang "admin_tab_moderation"}}</a>
         <a href="/admin/dashboard/relays" class="tab-btn {{if eq .Tab "relays"}}active{{end}}">📡 {{tr .Lang "admin_tab_relays"}}</a>
-        <a href="/admin/dashboard/update" class="tab-btn {{if eq .Tab "update"}}active{{end}}">🔄 {{tr .Lang "admin_tab_updates"}}</a>
+        <a href="/admin/dashboard/update" class="tab-btn {{if eq .Tab "update"}}active{{end}}">🔄 {{tr .Lang "admin_tab_update"}}</a>
         <a href="/admin/dashboard/maintenance" class="tab-btn {{if eq .Tab "maintenance"}}active{{end}}">🧹 {{tr .Lang "admin_tab_maintenance"}}</a>
         <a href="/admin/dashboard/backups" class="tab-btn {{if eq .Tab "backups"}}active{{end}}">💾 {{tr .Lang "admin_tab_backups"}}</a>
       </div>
@@ -79,8 +79,8 @@
             <div class="form-group"><label>GitHub Token (Actualizaciones)</label><input type="password" name="update_github_token" value="{{.GithubToken}}"></div>
           </div>
           <h3 style="margin-top:1.25rem;margin-bottom:0.75rem">SMTP & Notificaciones por Email</h3>
-          <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem">
-            <input type="checkbox" name="email_notifications" value="1" {{if .UserObj.EmailNotifications}}checked{{end}}> Activar notificaciones por email
+          <label style="display:inline-flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem;cursor:pointer;width:auto">
+            <input type="checkbox" name="email_notifications" value="1" {{if .UserObj.EmailNotifications}}checked{{end}} style="width:auto;margin:0;flex-shrink:0"> <span>Activar notificaciones por email</span>
           </label>
           <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:0.75rem">
             <div class="form-group"><label>SMTP Host</label><input type="text" name="smtp_host" value="{{.UserObj.SMTPHost}}"></div>
@@ -95,20 +95,20 @@
           <div style="font-size:12px;color:var(--text-muted);margin-bottom:1rem">Meta tag: <code>&lt;meta name="fediverse:creator" content="@{{.User}}@{{.Domain}}"&gt;</code></div>
           <div class="form-group">
             <label>Elementos visibles en la barra lateral</label>
-            <div style="display:flex;flex-wrap:wrap;gap:0.65rem 1.25rem;margin-top:0.35rem;font-size:0.86rem">
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="home" checked> Inicio</label>
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="catchup" checked> Catchup</label>
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="local" checked> Local</label>
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="public" checked> Público</label>
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="notifications" checked> Notificaciones</label>
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="bookmarks" checked> Marcadores</label>
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="direct" checked> Mensajes</label>
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="lists" checked> Listas</label>
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="collections" checked> Colecciones</label>
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="hashtags" checked> Hashtags</label>
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="profile" checked> Perfil</label>
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="settings" checked> Ajustes</label>
-              <label><input type="checkbox" name="sidebar_nav_items[]" value="admin" checked> Admin</label>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:0.55rem 1rem;margin-top:0.5rem;font-size:0.86rem">
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="home" checked style="width:auto;margin:0;flex-shrink:0"> Inicio</label>
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="catchup" checked style="width:auto;margin:0;flex-shrink:0"> Catchup</label>
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="local" checked style="width:auto;margin:0;flex-shrink:0"> Local</label>
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="public" checked style="width:auto;margin:0;flex-shrink:0"> Público</label>
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="notifications" checked style="width:auto;margin:0;flex-shrink:0"> Notificaciones</label>
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="bookmarks" checked style="width:auto;margin:0;flex-shrink:0"> Marcadores</label>
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="direct" checked style="width:auto;margin:0;flex-shrink:0"> Mensajes</label>
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="lists" checked style="width:auto;margin:0;flex-shrink:0"> Listas</label>
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="collections" checked style="width:auto;margin:0;flex-shrink:0"> Colecciones</label>
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="hashtags" checked style="width:auto;margin:0;flex-shrink:0"> Hashtags</label>
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="profile" checked style="width:auto;margin:0;flex-shrink:0"> Perfil</label>
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="settings" checked style="width:auto;margin:0;flex-shrink:0"> Ajustes</label>
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;cursor:pointer"><input type="checkbox" name="sidebar_nav_items[]" value="admin" checked style="width:auto;margin:0;flex-shrink:0"> Admin</label>
             </div>
           </div>
           <button type="submit" class="btn-primary">Guardar configuración</button>

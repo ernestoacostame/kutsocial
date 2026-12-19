@@ -228,7 +228,8 @@ input:focus, select:focus, textarea:focus {
     margin-top: 5px;
 }
 
-.btn-submit {
+.btn-submit,
+.btn-primary {
     background: var(--primary);
     color: white;
     border: none;
@@ -239,7 +240,8 @@ input:focus, select:focus, textarea:focus {
     transition: background 0.3s;
 }
 
-.btn-submit:hover {
+.btn-submit:hover,
+.btn-primary:hover {
     background: var(--primary-hover);
 }
 

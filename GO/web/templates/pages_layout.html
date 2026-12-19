@@ -153,7 +153,6 @@ window.KUTSOCIAL_AUTO_TOKEN = {{$.AutoTokenJSON}};
                     <a href="/home" class="m5-icon-btn auth-only " title="{{tr $.Lang "nav_home"}}">
                         <span class="material-icons-outlined">home</span>
                     </a>
-                    {{end}}
                     <button type="button" class="m5-icon-btn" onclick="toggleM5SearchPopover()" title="{{tr $.Lang "search_placeholder"}}">
                         <span class="material-icons-outlined">search</span>
                     </button>
@@ -237,7 +236,7 @@ window.KUTSOCIAL_AUTO_TOKEN = {{$.AutoTokenJSON}};
                     <span class="material-icons-outlined">edit</span>
                     <span class="m5-new-post-label">{{tr $.Lang "publish"}}</span>
                 </button>
-                
+                {{else}}
                 <div class="nav-logo" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <img src="/kutsocial_logo.svg" alt="Logo" style="width: 28px; height: 28px;">
@@ -247,6 +246,7 @@ window.KUTSOCIAL_AUTO_TOKEN = {{$.AutoTokenJSON}};
                         <span class="material-icons-outlined">close</span>
                     </button>
                 </div>
+                {{end}}
                 
 
                 <ul class="nav-menu">
@@ -394,7 +394,7 @@ window.KUTSOCIAL_AUTO_TOKEN = {{$.AutoTokenJSON}};
         <!-- Columna Central: ÚNICA vista cargada en esta página -->
         <main class="main-content">
             {{.ContentHTML}}
-        </aside>
+        </main>
 
     </div>
 
@@ -771,8 +771,6 @@ window.KUTSOCIAL_AUTO_TOKEN = {{$.AutoTokenJSON}};
         </div>
     </div>
 
-    {{.ContentHTML}}
-
     <script src="/assets/pages.js?v={{$.Version}}"></script>
     <!-- Botón flotante para publicar en móvil -->
     <button type="button" class="m5-mobile-fab auth-only" onclick="openM5NewPost()" aria-label="{{tr $.Lang "nav_new_post"}}">
@@ -938,10 +936,28 @@ window.KUTSOCIAL_AUTO_TOKEN = {{$.AutoTokenJSON}};
         }
         var mainAv = document.getElementById('my-avatar');
         var m5Av = document.getElementById('m5-my-avatar');
-        if (mainAv && m5Av && window.MutationObserver) {
-            new MutationObserver(function() {
-                if (mainAv.src) m5Av.src = mainAv.src;
-            }).observe(mainAv, { attributes: true, attributeFilter: ['src'] });
+        var syncM5Menu = function() {
+            if (mainAv && mainAv.src && m5Av) m5Av.src = mainAv.src;
+            var menuAv = document.querySelector('#m5-account-menu .m5-account-menu-header img');
+            if (menuAv && mainAv && mainAv.src) menuAv.src = mainAv.src;
+            var dn = document.getElementById('my-display-name');
+            var un = document.getElementById('my-username');
+            var mn = document.querySelector('#m5-account-menu .m5-menu-name');
+            var mh = document.querySelector('#m5-account-menu .m5-menu-handle');
+            if (mn && dn && dn.textContent) mn.textContent = dn.textContent;
+            if (mh && un && un.textContent) mh.textContent = un.textContent;
+            var profLink = document.querySelector('#m5-account-menu a[href="/@"]');
+            if (profLink && un && un.textContent && un.textContent.length > 1) {
+                profLink.href = '/' + un.textContent.trim();
+            }
+        };
+        if (mainAv && window.MutationObserver) {
+            syncM5Menu();
+            new MutationObserver(syncM5Menu).observe(mainAv, { attributes: true, attributeFilter: ['src'] });
+            var dnEl = document.getElementById('my-display-name');
+            var unEl = document.getElementById('my-username');
+            if (dnEl) new MutationObserver(syncM5Menu).observe(dnEl, { childList: true, characterData: true, subtree: true });
+            if (unEl) new MutationObserver(syncM5Menu).observe(unEl, { childList: true, characterData: true, subtree: true });
         }
         // Ocultar barra inferior y FAB en móvil cuando el teclado virtual está abierto
         var updateKeyboardState = function() {
