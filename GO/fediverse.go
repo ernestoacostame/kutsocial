@@ -270,9 +270,35 @@ func (app *App) resolveRemoteActor(acct string) (*Account, error) {
 		return nil, fmt.Errorf("domain blocked")
 	}
 	if existing, err := app.store.GetAccountByUsername(uname, dom); err == nil {
-		if existing.URL != "" && (existing.Avatar == "" || existing.Header == "" || existing.FollowersCnt == 0) {
+		needsRefresh := existing.Avatar == "" || strings.HasSuffix(existing.Avatar, "/favicon.svg") || existing.Header == "" || existing.FollowersCnt == 0
+		if !needsRefresh {
+			return existing, nil
+		}
+		if existing.URL != "" && !strings.Contains(existing.URL, "/@") {
 			if refreshed, rErr := app.refreshRemoteActor(existing.URL, existing.ID); rErr == nil {
 				return refreshed, nil
+			}
+		}
+		client := &http.Client{Timeout: 8 * time.Second}
+		wfURL := fmt.Sprintf("https://%s/.well-known/webfinger?resource=%s", dom, url.QueryEscape("acct:"+uname+"@"+dom))
+		if resp, wErr := client.Get(wfURL); wErr == nil && resp.StatusCode < 400 {
+			defer resp.Body.Close()
+			var wf struct {
+				Links []struct {
+					Rel  string `json:"rel"`
+					Type string `json:"type"`
+					Href string `json:"href"`
+				} `json:"links"`
+			}
+			if json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&wf) == nil {
+				for _, l := range wf.Links {
+					if l.Rel == "self" && strings.Contains(l.Type, "json") && l.Href != "" {
+						if refreshed, rErr := app.refreshRemoteActor(l.Href, existing.ID); rErr == nil {
+							return refreshed, nil
+						}
+						break
+					}
+				}
 			}
 		}
 		return existing, nil

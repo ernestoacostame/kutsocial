@@ -186,10 +186,14 @@ func (s *Store) GetOption(key, def string) string {
 func (s *Store) formatAccount(a *Account) {
 	if a.Domain == "" {
 		a.Acct = a.Username
-		a.URL = fmt.Sprintf("https://%s/@%s", s.domain, a.Username)
+		if a.URL == "" {
+			a.URL = fmt.Sprintf("https://%s/@%s", s.domain, a.Username)
+		}
 	} else {
 		a.Acct = a.Username + "@" + a.Domain
-		a.URL = fmt.Sprintf("https://%s/@%s", a.Domain, a.Username)
+		if a.URL == "" {
+			a.URL = fmt.Sprintf("https://%s/@%s", a.Domain, a.Username)
+		}
 	}
 	if a.Avatar == "" {
 		a.Avatar = fmt.Sprintf("https://%s/favicon.svg", s.domain)
