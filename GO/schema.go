@@ -89,7 +89,7 @@ func (s *Store) EnsureSchema() error {
 			id ` + pk + `,
 			account_id INTEGER NOT NULL,
 			target_account_id INTEGER NOT NULL,
-			state VARCHAR(32) DEFAULT 'accepted',
+			status VARCHAR(32) DEFAULT 'accepted',
 			exclusive_replies INTEGER DEFAULT 0,
 			created_at ` + ts + ` DEFAULT ''
 		)`,

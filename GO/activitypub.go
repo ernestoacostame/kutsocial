@@ -186,14 +186,18 @@ func (app *App) handleInbox(w http.ResponseWriter, r *http.Request, targetUserna
 			var remoteID int64
 			_ = app.store.db.QueryRow(app.store.rebind(`SELECT id FROM accounts WHERE url = ? OR (username = ? AND domain = ?)`), actorURI, uname, dom).Scan(&remoteID)
 			if remoteID == 0 {
-				remoteID, _ = app.store.insertReturningID(
-					`INSERT INTO accounts (username, domain, display_name, url, inbox_url, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-					uname, dom, uname, actorURI, actorURI+"/inbox", time.Now().UTC().Format(time.RFC3339),
-				)
+				if acc, rErr := app.refreshRemoteActor(actorURI, 0); rErr == nil && acc != nil {
+					remoteID = acc.ID
+				} else {
+					remoteID, _ = app.store.insertReturningID(
+						`INSERT INTO accounts (username, domain, display_name, url, inbox_url, public_key, created_at) VALUES (?, ?, ?, ?, ?, '', ?)`,
+						uname, dom, uname, actorURI, actorURI+"/inbox", time.Now().UTC().Format(time.RFC3339),
+					)
+				}
 			}
 			if remoteID > 0 {
 				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM follows WHERE account_id = ? AND target_account_id = ?`), remoteID, target.ID)
-				_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO follows (account_id, target_account_id, state, created_at) VALUES (?, ?, 'accepted', ?)`),
+				_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO follows (account_id, target_account_id, status, created_at) VALUES (?, ?, 'accepted', ?)`),
 					remoteID, target.ID, time.Now().UTC().Format(time.RFC3339))
 				app.store.CreateNotification(target.ID, remoteID, "follow", nil)
 				targetActor := fmt.Sprintf("https://%s/users/%s", app.cfg.Domain, target.Username)
@@ -221,15 +225,15 @@ func (app *App) handleInbox(w http.ResponseWriter, r *http.Request, targetUserna
 						remoteID = acc.ID
 					} else {
 						remoteID, _ = app.store.insertReturningID(
-							`INSERT INTO accounts (username, domain, display_name, url, inbox_url, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+							`INSERT INTO accounts (username, domain, display_name, url, inbox_url, public_key, created_at) VALUES (?, ?, ?, ?, ?, '', ?)`,
 							uname, dom, uname, actorURI, actorURI+"/inbox", time.Now().UTC().Format(time.RFC3339),
 						)
 					}
 				}
 				if remoteID > 0 {
 					sid, err := app.store.insertReturningID(
-						`INSERT INTO statuses (account_id, uri, url, content, visibility, created_at) VALUES (?, ?, ?, ?, 'public', ?)`,
-						remoteID, uri, uri, content, time.Now().UTC().Format(time.RFC3339),
+						`INSERT INTO statuses (account_id, uri, content, visibility, created_at) VALUES (?, ?, ?, 'public', ?)`,
+						remoteID, uri, content, time.Now().UTC().Format(time.RFC3339),
 					)
 					if err == nil {
 						if st, err := app.store.GetStatusByID(sid, 0); err == nil {
@@ -312,7 +316,7 @@ func (app *App) handleInbox(w http.ResponseWriter, r *http.Request, targetUserna
 				}
 			} else if objURI != "" {
 				if content, _ := obj["content"].(string); content != "" {
-					_, _ = app.store.db.Exec(app.store.rebind(`UPDATE statuses SET content = ?, edited_at = ? WHERE uri = ?`), content, time.Now().UTC().Format(time.RFC3339), objURI)
+					_, _ = app.store.db.Exec(app.store.rebind(`UPDATE statuses SET content = ? WHERE uri = ?`), content, objURI)
 				}
 			}
 		}

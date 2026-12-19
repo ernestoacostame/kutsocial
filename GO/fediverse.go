@@ -49,8 +49,8 @@ func (app *App) handleAPCollection(w http.ResponseWriter, r *http.Request, usern
 	switch kind {
 	case "followers":
 		var cnt int
-		_ = app.store.db.QueryRow(app.store.rebind(`SELECT COUNT(*) FROM follows WHERE target_account_id = ? AND state = 'accepted'`), acc.ID).Scan(&cnt)
-		rows, _ := app.store.db.Query(app.store.rebind(`SELECT COALESCE(NULLIF(a.url,''), 'https://' || a.domain || '/users/' || a.username) FROM follows f JOIN accounts a ON a.id = f.account_id WHERE f.target_account_id = ? AND f.state = 'accepted' LIMIT 40`), acc.ID)
+		_ = app.store.db.QueryRow(app.store.rebind(`SELECT COUNT(*) FROM follows WHERE target_account_id = ? AND status = 'accepted'`), acc.ID).Scan(&cnt)
+		rows, _ := app.store.db.Query(app.store.rebind(`SELECT COALESCE(NULLIF(a.url,''), 'https://' || a.domain || '/users/' || a.username) FROM follows f JOIN accounts a ON a.id = f.account_id WHERE f.target_account_id = ? AND f.status = 'accepted' LIMIT 40`), acc.ID)
 		var items []string
 		if rows != nil {
 			defer rows.Close()
@@ -73,8 +73,8 @@ func (app *App) handleAPCollection(w http.ResponseWriter, r *http.Request, usern
 		})
 	case "following":
 		var cnt int
-		_ = app.store.db.QueryRow(app.store.rebind(`SELECT COUNT(*) FROM follows WHERE account_id = ? AND state = 'accepted'`), acc.ID).Scan(&cnt)
-		rows, _ := app.store.db.Query(app.store.rebind(`SELECT COALESCE(NULLIF(a.url,''), 'https://' || a.domain || '/users/' || a.username) FROM follows f JOIN accounts a ON a.id = f.target_account_id WHERE f.account_id = ? AND f.state = 'accepted' LIMIT 40`), acc.ID)
+		_ = app.store.db.QueryRow(app.store.rebind(`SELECT COUNT(*) FROM follows WHERE account_id = ? AND status = 'accepted'`), acc.ID).Scan(&cnt)
+		rows, _ := app.store.db.Query(app.store.rebind(`SELECT COALESCE(NULLIF(a.url,''), 'https://' || a.domain || '/users/' || a.username) FROM follows f JOIN accounts a ON a.id = f.target_account_id WHERE f.account_id = ? AND f.status = 'accepted' LIMIT 40`), acc.ID)
 		var items []string
 		if rows != nil {
 			defer rows.Close()

@@ -605,7 +605,7 @@ func (app *App) handleExtendedAPI(w http.ResponseWriter, r *http.Request) bool {
 			writeJSON(w, http.StatusOK, []any{})
 			return true
 		}
-		rows, _ := app.store.db.Query(app.store.rebind(`SELECT account_id FROM follows WHERE target_account_id = ? AND state = 'pending'`), acc.ID)
+		rows, _ := app.store.db.Query(app.store.rebind(`SELECT account_id FROM follows WHERE target_account_id = ? AND status = 'pending'`), acc.ID)
 		var out []*Account
 		if rows != nil {
 			defer rows.Close()

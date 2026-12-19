@@ -513,8 +513,8 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			params := app.readBodyParams(r)
-			_, _ = app.store.db.Exec(app.store.rebind(`UPDATE statuses SET content = ?, edited_at = ? WHERE id = ? AND account_id = ?`),
-				params["status"], time.Now().UTC().Format(time.RFC3339), stID, viewer.ID)
+			_, _ = app.store.db.Exec(app.store.rebind(`UPDATE statuses SET content = ? WHERE id = ? AND account_id = ?`),
+				params["status"], stID, viewer.ID)
 			if st, err := app.store.GetStatusByID(stID, viewer.ID); err == nil {
 				writeJSON(w, http.StatusOK, st)
 				return
@@ -559,7 +559,7 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 			isFollow := segs[1] == "follow"
 			if isFollow {
 				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM follows WHERE account_id = ? AND target_account_id = ?`), viewer.ID, accID)
-				_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO follows (account_id, target_account_id, state, created_at) VALUES (?, ?, 'accepted', ?)`), viewer.ID, accID, time.Now().UTC().Format(time.RFC3339))
+				_, _ = app.store.db.Exec(app.store.rebind(`INSERT INTO follows (account_id, target_account_id, status, created_at) VALUES (?, ?, 'accepted', ?)`), viewer.ID, accID, time.Now().UTC().Format(time.RFC3339))
 				app.store.CreateNotification(accID, viewer.ID, "follow", nil)
 			} else {
 				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM follows WHERE account_id = ? AND target_account_id = ?`), viewer.ID, accID)
