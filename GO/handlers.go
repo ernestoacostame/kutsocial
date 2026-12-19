@@ -92,15 +92,19 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"/kutsocial_logo.svg":        {"kutsocial_logo.svg", "static/kutsocial_logo.svg"},
 	}
 	if pair, ok := fastAssets[p]; ok {
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		if _, err := tmplFS.Open(pair[1]); err == nil {
+			r2 := r.Clone(r.Context())
+			r2.URL.Path = "/" + pair[1]
+			http.FileServer(http.FS(tmplFS)).ServeHTTP(w, r2)
+			return
+		}
 		fp := filepath.Join(app.cfg.DataDir, pair[0])
 		if _, err := os.Stat(fp); err == nil {
 			http.ServeFile(w, r, fp)
 			return
 		}
-		r2 := r.Clone(r.Context())
-		r2.URL.Path = "/" + pair[1]
-		http.FileServer(http.FS(tmplFS)).ServeHTTP(w, r2)
+		http.NotFound(w, r)
 		return
 	}
 
