@@ -1,5 +1,5 @@
 {
-  "version": "2.1.115",
-  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.115/kutsocial-v2.1.115.zip",
+  "version": "2.1.116",
+  "zip_url": "https://github.com/ernestoacostame/kutsocial/releases/download/v2.1.116/kutsocial-v2.1.116.zip",
   "changelog": "Fix reblogStatus SQL error on public posts (shared_inbox_url) and isolate Announce federation errors"
 }
