@@ -624,36 +624,101 @@ func (app *App) handleExtendedAPI(w http.ResponseWriter, r *http.Request) bool {
 			writeJSON(w, http.StatusOK, []any{})
 			return true
 		}
+		type notifRow struct {
+			id, fromID int64
+			kind, cat  string
+			stID       sql.NullInt64
+		}
 		rows, _ := app.store.db.Query(app.store.rebind(`SELECT id, from_account_id, type, status_id, created_at FROM notifications WHERE account_id = ? ORDER BY id DESC LIMIT 40`), acc.ID)
-		var out []map[string]any
+		var notifRows []notifRow
+		fromSet := map[int64]bool{}
+		stSet := map[int64]bool{}
 		if rows != nil {
-			defer rows.Close()
 			for rows.Next() {
-				var id, fromID int64
-				var kind, cat string
-				var stID sql.NullInt64
-				if rows.Scan(&id, &fromID, &kind, &stID, &cat) == nil {
-					fromAcc, err := app.store.GetAccountByID(fromID)
-					if err != nil {
-						continue
+				var nr notifRow
+				if rows.Scan(&nr.id, &nr.fromID, &nr.kind, &nr.stID, &nr.cat) == nil {
+					notifRows = append(notifRows, nr)
+					if nr.fromID > 0 {
+						fromSet[nr.fromID] = true
 					}
-					item := map[string]any{
-						"id":         strconv.FormatInt(id, 10),
-						"type":       kind,
-						"created_at": cat,
-						"account":    fromAcc,
+					if nr.stID.Valid && nr.stID.Int64 > 0 {
+						stSet[nr.stID.Int64] = true
 					}
-					if stID.Valid {
-						if st, err := app.store.GetStatusByID(stID.Int64, acc.ID); err == nil {
-							item["status"] = st
-						}
-					}
-					out = append(out, item)
 				}
 			}
+			_ = rows.Close()
 		}
-		if out == nil {
-			out = []map[string]any{}
+		// Batch fetch all sender accounts in 1 query
+		accMap := map[int64]*Account{}
+		if len(fromSet) > 0 {
+			phs := make([]string, 0, len(fromSet))
+			args := make([]any, 0, len(fromSet))
+			for fid := range fromSet {
+				phs = append(phs, "?")
+				args = append(args, fid)
+			}
+			arows, _ := app.store.db.Query(app.store.rebind(`SELECT `+accountCols+` FROM accounts WHERE id IN (`+strings.Join(phs, ",")+`)`), args...)
+			if arows != nil {
+				for arows.Next() {
+					if a, err := scanAccount(arows); err == nil && a != nil {
+						app.store.formatAccount(a)
+						accMap[a.ID] = a
+					}
+				}
+				_ = arows.Close()
+			}
+		}
+		// Batch fetch all referenced statuses (+ author accounts) in 1 query
+		stMap := map[int64]*Status{}
+		if len(stSet) > 0 {
+			phs := make([]string, 0, len(stSet))
+			args := make([]any, 0, len(stSet))
+			for sid := range stSet {
+				phs = append(phs, "?")
+				args = append(args, sid)
+			}
+			srows, _ := app.store.db.Query(app.store.rebind(`
+				SELECT st.id, st.uri, st.content, st.visibility, st.created_at,
+				       a.id, a.username, COALESCE(a.domain,''), COALESCE(a.display_name,a.username), COALESCE(a.note,''), COALESCE(a.avatar,''), COALESCE(a.header,''), a.created_at
+				FROM statuses st
+				JOIN accounts a ON a.id = st.account_id
+				WHERE st.id IN (`+strings.Join(phs, ",")+`)`), args...)
+			if srows != nil {
+				for srows.Next() {
+					var st Status
+					var sa Account
+					if srows.Scan(&st.ID, &st.URI, &st.Content, &st.Visibility, &st.CreatedAt,
+						&sa.ID, &sa.Username, &sa.Domain, &sa.DisplayName, &sa.Note, &sa.Avatar, &sa.Header, &sa.CreatedAt) == nil {
+						app.store.formatAccount(&sa)
+						st.Account = sa
+						st.URL = fmt.Sprintf("https://%s/@%s/%d", app.store.domain, sa.Username, st.ID)
+						st.MediaAttachments = []any{}
+						st.Mentions = []any{}
+						st.Tags = []any{}
+						stMap[st.ID] = &st
+					}
+				}
+				_ = srows.Close()
+			}
+		}
+		out := make([]map[string]any, 0, len(notifRows))
+		for _, nr := range notifRows {
+			fromAcc, ok := accMap[nr.fromID]
+			if !ok {
+				continue
+			}
+			item := map[string]any{
+				"id":         strconv.FormatInt(nr.id, 10),
+				"type":       nr.kind,
+				"created_at": nr.cat,
+				"account":    fromAcc,
+			}
+			if nr.stID.Valid {
+				if st, ok := stMap[nr.stID.Int64]; ok {
+					item["status"] = st
+				}
+			}
+			out = append(out, item)
 		}
 		writeJSON(w, http.StatusOK, out)
 		return true
