@@ -743,21 +743,20 @@ func (app *App) handleExtendedAPI(w http.ResponseWriter, r *http.Request) bool {
 			writeJSON(w, http.StatusOK, []any{})
 			return true
 		}
-		rows, _ := app.store.db.Query(app.store.rebind(`SELECT account_id FROM follows WHERE target_account_id = ? AND status = 'pending'`), acc.ID)
-		var out []*Account
+		rows, _ := app.store.db.Query(app.store.rebind(`
+			SELECT a.id, a.username, COALESCE(a.domain,''), COALESCE(a.email,''), COALESCE(a.password_hash,''), COALESCE(a.display_name,a.username), COALESCE(a.note,''), COALESCE(a.avatar,''), COALESCE(a.header,''), COALESCE(a.public_key,''), COALESCE(a.private_key,''), COALESCE(a.inbox_url,''), a.created_at, COALESCE(a.role,'user'), COALESCE(a.otp_secret,''), COALESCE(a.fields,'[]'), COALESCE(a.also_known_as,'[]'), COALESCE(a.locked,0), COALESCE(a.discoverable,1), COALESCE(a.searchable,1), COALESCE(a.indexable,1), COALESCE(a.show_source,0), 0 AS bot, COALESCE(a.followers_count,0), COALESCE(a.following_count,0), COALESCE(a.statuses_count,0), COALESCE(a.email_notifications,0), COALESCE(a.smtp_host,''), COALESCE(a.smtp_port,587), COALESCE(a.smtp_user,''), COALESCE(a.smtp_pass,''), COALESCE(a.smtp_from,''), COALESCE(a.attribution_domains,'')
+			FROM follows f
+			JOIN accounts a ON a.id = f.account_id
+			WHERE f.target_account_id = ? AND f.status = 'pending'`), acc.ID)
+		out := make([]*Account, 0)
 		if rows != nil {
-			defer rows.Close()
 			for rows.Next() {
-				var aid int64
-				if rows.Scan(&aid) == nil {
-					if a, err := app.store.GetAccountByID(aid); err == nil {
-						out = append(out, a)
-					}
+				if a, err := scanAccount(rows); err == nil && a != nil {
+					app.store.formatAccount(a)
+					out = append(out, a)
 				}
 			}
-		}
-		if out == nil {
-			out = []*Account{}
+			_ = rows.Close()
 		}
 		writeJSON(w, http.StatusOK, out)
 		return true

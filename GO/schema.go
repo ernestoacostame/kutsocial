@@ -316,5 +316,13 @@ func (s *Store) EnsureSchema() error {
 			return fmt.Errorf("schema error (%s): %w", s.driver, err)
 		}
 	}
+	for _, idx := range []string{
+		`CREATE INDEX IF NOT EXISTS idx_notifications_acc_id ON notifications(account_id, id DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_follows_target_status ON follows(target_account_id, status)`,
+		`CREATE INDEX IF NOT EXISTS idx_oauth_tokens_hash ON oauth_tokens(token_hash)`,
+		`CREATE INDEX IF NOT EXISTS idx_jobs_status_id ON jobs(status, id)`,
+	} {
+		_, _ = s.db.Exec(idx)
+	}
 	return nil
 }
