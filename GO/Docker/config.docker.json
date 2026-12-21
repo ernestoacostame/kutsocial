@@ -1,0 +1,8 @@
+{
+  "listen_addr": "0.0.0.0:8094",
+  "data_dir": "/data",
+  "db_driver": "sqlite",
+  "db_path": "/data/data/kutsocial.db",
+  "domain": "localhost",
+  "site_title": "KutSocial"
+}

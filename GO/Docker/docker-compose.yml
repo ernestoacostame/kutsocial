@@ -1,0 +1,12 @@
+services:
+  kutsocial-go:
+    build:
+      context: ..
+      dockerfile: Docker/Dockerfile
+    container_name: kutsocial-go
+    restart: unless-stopped
+    ports:
+      - "8094:8094"
+    volumes:
+      - ./data:/data
+      - ./config.docker.json:/etc/kutsocial/config.json:ro
