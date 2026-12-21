@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -326,7 +327,7 @@ func (s *Store) GetTimeline(localOnly bool, accountID int64, limit int) ([]Statu
 		limit = 20
 	}
 	q := `
-		SELECT st.id, st.uri, st.content, st.visibility, st.created_at,
+		SELECT st.id, st.uri, st.content, COALESCE(st.media_attachments,'[]'), st.visibility, st.created_at,
 		       a.id, a.username, COALESCE(a.domain,''), COALESCE(a.display_name,a.username), COALESCE(a.note,''), COALESCE(a.avatar,''), COALESCE(a.header,''), a.created_at
 		FROM statuses st
 		JOIN accounts a ON a.id = st.account_id
@@ -353,7 +354,8 @@ func (s *Store) GetTimeline(localOnly bool, accountID int64, limit int) ([]Statu
 	for rows.Next() {
 		var st Status
 		var a Account
-		if err := rows.Scan(&st.ID, &st.URI, &st.Content, &st.Visibility, &st.CreatedAt,
+		var mediaRaw string
+		if err := rows.Scan(&st.ID, &st.URI, &st.Content, &mediaRaw, &st.Visibility, &st.CreatedAt,
 			&a.ID, &a.Username, &a.Domain, &a.DisplayName, &a.Note, &a.Avatar, &a.Header, &a.CreatedAt); err != nil {
 			continue
 		}
@@ -361,6 +363,9 @@ func (s *Store) GetTimeline(localOnly bool, accountID int64, limit int) ([]Statu
 		st.Account = a
 		st.URL = fmt.Sprintf("https://%s/@%s/%d", s.domain, a.Username, st.ID)
 		st.MediaAttachments = []any{}
+		if mediaRaw != "" && mediaRaw != "[]" {
+			_ = json.Unmarshal([]byte(mediaRaw), &st.MediaAttachments)
+		}
 		st.Mentions = []any{}
 		st.Tags = []any{}
 		out = append(out, st)

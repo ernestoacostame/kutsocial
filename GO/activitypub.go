@@ -214,7 +214,46 @@ func (app *App) handleInbox(w http.ResponseWriter, r *http.Request, targetUserna
 		if obj, ok := act["object"].(map[string]any); ok {
 			content, _ := obj["content"].(string)
 			uri, _ := obj["id"].(string)
-			if content != "" && uri != "" {
+			var mediaList []map[string]any
+			if rawAtts, ok := obj["attachment"].([]any); ok {
+				for idx, ra := range rawAtts {
+					m, ok := ra.(map[string]any)
+					if !ok {
+						continue
+					}
+					attURL, _ := m["url"].(string)
+					if attURL == "" {
+						continue
+					}
+					mt, _ := m["mediaType"].(string)
+					at := "unknown"
+					if strings.HasPrefix(mt, "image/") {
+						at = "image"
+					} else if strings.HasPrefix(mt, "video/") {
+						at = "video"
+					} else if strings.HasPrefix(mt, "audio/") {
+						at = "audio"
+					}
+					desc, _ := m["name"].(string)
+					bh, _ := m["blurhash"].(string)
+					mediaList = append(mediaList, map[string]any{
+						"id":          fmt.Sprintf("att_%d_%d", time.Now().Unix(), idx),
+						"type":        at,
+						"url":         attURL,
+						"preview_url": attURL,
+						"remote_url":  attURL,
+						"description": desc,
+						"blurhash":    bh,
+					})
+				}
+			}
+			mediaJSON := "[]"
+			if len(mediaList) > 0 {
+				if mb, err := json.Marshal(mediaList); err == nil {
+					mediaJSON = string(mb)
+				}
+			}
+			if (content != "" || len(mediaList) > 0) && uri != "" {
 				parts := strings.Split(strings.TrimPrefix(actorURI, "https://"), "/")
 				dom := parts[0]
 				uname := parts[len(parts)-1]
@@ -232,8 +271,8 @@ func (app *App) handleInbox(w http.ResponseWriter, r *http.Request, targetUserna
 				}
 				if remoteID > 0 {
 					sid, err := app.store.insertReturningID(
-						`INSERT INTO statuses (account_id, uri, content, visibility, created_at) VALUES (?, ?, ?, 'public', ?)`,
-						remoteID, uri, content, time.Now().UTC().Format(time.RFC3339),
+						`INSERT INTO statuses (account_id, uri, content, media_attachments, visibility, created_at) VALUES (?, ?, ?, ?, 'public', ?)`,
+						remoteID, uri, content, mediaJSON, time.Now().UTC().Format(time.RFC3339),
 					)
 					if err == nil {
 						if st, err := app.store.GetStatusByID(sid, 0); err == nil {

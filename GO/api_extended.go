@@ -678,7 +678,7 @@ func (app *App) handleExtendedAPI(w http.ResponseWriter, r *http.Request) bool {
 				args = append(args, sid)
 			}
 			srows, _ := app.store.db.Query(app.store.rebind(`
-				SELECT st.id, st.uri, st.content, st.visibility, st.created_at,
+				SELECT st.id, st.uri, st.content, COALESCE(st.media_attachments,'[]'), st.visibility, st.created_at,
 				       a.id, a.username, COALESCE(a.domain,''), COALESCE(a.display_name,a.username), COALESCE(a.note,''), COALESCE(a.avatar,''), COALESCE(a.header,''), a.created_at
 				FROM statuses st
 				JOIN accounts a ON a.id = st.account_id
@@ -687,12 +687,16 @@ func (app *App) handleExtendedAPI(w http.ResponseWriter, r *http.Request) bool {
 				for srows.Next() {
 					var st Status
 					var sa Account
-					if srows.Scan(&st.ID, &st.URI, &st.Content, &st.Visibility, &st.CreatedAt,
+					var mediaRaw string
+					if srows.Scan(&st.ID, &st.URI, &st.Content, &mediaRaw, &st.Visibility, &st.CreatedAt,
 						&sa.ID, &sa.Username, &sa.Domain, &sa.DisplayName, &sa.Note, &sa.Avatar, &sa.Header, &sa.CreatedAt) == nil {
 						app.store.formatAccount(&sa)
 						st.Account = sa
 						st.URL = fmt.Sprintf("https://%s/@%s/%d", app.store.domain, sa.Username, st.ID)
 						st.MediaAttachments = []any{}
+						if mediaRaw != "" && mediaRaw != "[]" {
+							_ = json.Unmarshal([]byte(mediaRaw), &st.MediaAttachments)
+						}
 						st.Mentions = []any{}
 						st.Tags = []any{}
 						stMap[st.ID] = &st
