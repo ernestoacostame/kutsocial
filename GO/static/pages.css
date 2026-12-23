@@ -3090,6 +3090,7 @@ body.composer-zen-active {
 
 .composer-card.zen-mode .composer-zen-topbar {
     display: flex !important;
+    flex-shrink: 0;
     justify-content: space-between;
     align-items: center;
     max-width: 840px;
@@ -3121,13 +3122,16 @@ body.composer-zen-active {
 }
 
 .composer-card.zen-mode #composer-context {
+    flex-shrink: 0;
     max-width: 840px;
-    width: 100%;
+    width: calc(100% - 48px);
     margin: 12px auto 0;
+    padding: 10px 14px;
     box-sizing: border-box;
 }
 
 .composer-card.zen-mode #composer-cw-container {
+    flex-shrink: 0;
     max-width: 840px;
     width: 100%;
     margin: 12px auto 0;
@@ -3139,13 +3143,13 @@ body.composer-zen-active {
     max-width: 840px;
     width: 100%;
     margin: 0 auto;
-    flex: 1;
+    flex: 1 1 0;
     display: flex;
     gap: 16px;
     padding: 16px 24px;
     box-sizing: border-box;
-    min-height: 250px;
-    overflow-y: auto;
+    min-height: 0;
+    overflow: hidden;
 }
 
 .composer-card.zen-mode .user-avatar,
@@ -3159,7 +3163,7 @@ body.composer-zen-active {
 .composer-card.zen-mode .composer-textarea {
     flex: 1;
     height: 100% !important;
-    min-height: 220px !important;
+    min-height: 0 !important;
     max-height: none !important;
     font-size: 19px !important;
     line-height: 1.68 !important;
@@ -3186,6 +3190,7 @@ body.composer-zen-active {
 }
 
 .composer-card.zen-mode .composer-toolbar {
+    flex-shrink: 0;
     max-width: 840px;
     width: 100%;
     margin: 0 auto;
