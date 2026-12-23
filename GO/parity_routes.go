@@ -1,15 +1,113 @@
 package main
 
 import (
+	"context"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"io"
+	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 )
+
+var (
+	proxyCGNAT       = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+	proxyThisNetwork = &net.IPNet{IP: net.IPv4(0, 0, 0, 0), Mask: net.CIDRMask(8, 32)}
+	errBlockedProxy  = errors.New("blocked proxy target")
+	allowedProxyMIME = map[string]bool{
+		"image/jpeg": true, "image/png": true, "image/gif": true,
+		"image/webp": true, "image/avif": true,
+		"video/mp4": true, "video/webm": true,
+		"audio/mpeg": true, "audio/ogg": true, "audio/wav": true,
+	}
+)
+
+func isBlockedProxyIP(ip net.IP) bool {
+	if ip == nil {
+		return true
+	}
+	if v4 := ip.To4(); v4 != nil {
+		ip = v4
+		if proxyThisNetwork.Contains(ip) || proxyCGNAT.Contains(ip) {
+			return true
+		}
+	}
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsInterfaceLocalMulticast() ||
+		ip.IsMulticast() || ip.IsUnspecified()
+}
+
+func validateProxyURL(ctx context.Context, rawURL string) (*url.URL, error) {
+	u, err := url.Parse(rawURL)
+	if rawURL == "" || err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+		return nil, errBlockedProxy
+	}
+	host := u.Hostname()
+	if strings.EqualFold(host, "localhost") || strings.HasSuffix(strings.ToLower(host), ".localhost") {
+		return nil, errBlockedProxy
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if isBlockedProxyIP(ip) {
+			return nil, errBlockedProxy
+		}
+		return u, nil
+	}
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil || len(ips) == 0 {
+		return nil, errBlockedProxy
+	}
+	for _, ia := range ips {
+		if isBlockedProxyIP(ia.IP) {
+			return nil, errBlockedProxy
+		}
+	}
+	return u, nil
+}
+
+func newSafeProxyClient() *http.Client {
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	tr := &http.Transport{
+		Proxy: nil,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, errBlockedProxy
+			}
+			if ip := net.ParseIP(host); ip != nil {
+				if isBlockedProxyIP(ip) {
+					return nil, errBlockedProxy
+				}
+				return dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			}
+			ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+			if err != nil || len(ips) == 0 {
+				return nil, errBlockedProxy
+			}
+			for _, ia := range ips {
+				if isBlockedProxyIP(ia.IP) {
+					return nil, errBlockedProxy
+				}
+			}
+			return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].IP.String(), port))
+		},
+	}
+	return &http.Client{
+		Timeout:   8 * time.Second,
+		Transport: tr,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 3 {
+				return errBlockedProxy
+			}
+			_, err := validateProxyURL(req.Context(), req.URL.String())
+			return err
+		},
+	}
+}
 
 func (app *App) handleParityAPI(w http.ResponseWriter, r *http.Request) bool {
 	p := r.URL.Path
@@ -116,23 +214,36 @@ func (app *App) handleParityAPI(w http.ResponseWriter, r *http.Request) bool {
 
 	case p == "/api/proxy" && r.Method == http.MethodGet:
 		rawURL := strings.TrimSpace(r.URL.Query().Get("url"))
-		u, err := url.Parse(rawURL)
-		if rawURL == "" || err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		w.Header().Set("Content-Security-Policy", "sandbox")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if _, err := validateProxyURL(r.Context(), rawURL); err != nil {
+			http.Error(w, "Invalid or blocked URL", http.StatusBadRequest)
+			return true
+		}
+		client := newSafeProxyClient()
+		req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, rawURL, nil)
+		if err != nil {
 			http.Error(w, "Invalid URL", http.StatusBadRequest)
 			return true
 		}
-		client := &http.Client{Timeout: 8 * time.Second}
-		req, _ := http.NewRequest(http.MethodGet, rawURL, nil)
 		req.Header.Set("User-Agent", "KutSocial/1.0")
 		resp, err := client.Do(req)
 		if err != nil {
+			if errors.Is(err, errBlockedProxy) {
+				http.Error(w, "Invalid or blocked URL", http.StatusBadRequest)
+				return true
+			}
 			http.Error(w, "Upstream error", http.StatusBadGateway)
 			return true
 		}
 		defer resp.Body.Close()
-		if ct := resp.Header.Get("Content-Type"); ct != "" {
-			w.Header().Set("Content-Type", ct)
+		mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+		mediaType = strings.ToLower(strings.TrimSpace(mediaType))
+		if !allowedProxyMIME[mediaType] {
+			http.Error(w, "Unsupported media type", http.StatusUnsupportedMediaType)
+			return true
 		}
+		w.Header().Set("Content-Type", mediaType)
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		w.WriteHeader(resp.StatusCode)
 		_, _ = io.Copy(w, io.LimitReader(resp.Body, 10<<20))
