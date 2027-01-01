@@ -93,6 +93,8 @@
           </div>
           <div class="form-group"><label>Dominios de atribución (fediverse:creator)</label><textarea name="attribution_domains" rows="2">{{.UserObj.AttributionDomains}}</textarea></div>
           <div style="font-size:12px;color:var(--text-muted);margin-bottom:1rem">Meta tag: <code>&lt;meta name="fediverse:creator" content="@{{.User}}@{{.Domain}}"&gt;</code></div>
+          <div class="form-group"><label>Auto-retoot de cuentas (una por línea o separadas por comas)</label><textarea name="auto_boost_accounts" rows="3" style="font-family:monospace" placeholder="@comopiensodigo@www.tupodcast.com&#10;@flash@www.tupodcast.com">{{.AutoBoostAccounts}}</textarea></div>
+          <div class="form-group"><label>Cuenta local que hace el auto-retoot (opcional)</label><input type="text" name="auto_boost_target" value="{{.AutoBoostTarget}}" placeholder="iam (vacío = cuenta que recibe el toot)"></div>
           <div class="form-group">
             <label>Elementos visibles en la barra lateral</label>
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:0.55rem 1rem;margin-top:0.5rem;font-size:0.86rem">

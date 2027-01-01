@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -387,6 +388,117 @@ func (app *App) enqueueStatusInteractionJob(local *Account, st *Status, actType 
 		return
 	}
 	app.store.EnqueueJob(actType, st.Account.InboxURL, obj)
+}
+
+func (app *App) enqueueAnnounceToFollowers(local *Account, st *Status, announceURI string) {
+	if local == nil || st == nil || st.URI == "" {
+		return
+	}
+	actorURL := fmt.Sprintf("https://%s/users/%s", app.cfg.Domain, local.Username)
+	if announceURI == "" {
+		announceURI = actorURL + "/announce/" + strconv.FormatInt(st.ID, 10)
+	}
+	act := map[string]any{
+		"@context":  "https://www.w3.org/ns/activitystreams",
+		"id":        announceURI,
+		"type":      "Announce",
+		"actor":     actorURL,
+		"published": time.Now().UTC().Format(time.RFC3339),
+		"to":        []string{"https://www.w3.org/ns/activitystreams#Public"},
+		"cc":        []string{actorURL + "/followers"},
+		"object":    st.URI,
+	}
+	seen := map[string]bool{}
+	if st.Account.Domain != "" && st.Account.InboxURL != "" {
+		seen[st.Account.InboxURL] = true
+		app.store.EnqueueJob("Announce", st.Account.InboxURL, act)
+	}
+	rows, err := app.store.db.Query(app.store.rebind(`
+		SELECT DISTINCT a.inbox_url
+		FROM follows f
+		JOIN accounts a ON f.account_id = a.id
+		WHERE f.target_account_id = ? AND f.status = 'accepted'
+		  AND a.domain IS NOT NULL AND a.domain != ''
+		  AND a.inbox_url IS NOT NULL AND a.inbox_url != ''
+	`), local.ID)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var inbox string
+			if err := rows.Scan(&inbox); err == nil && inbox != "" && !seen[inbox] {
+				seen[inbox] = true
+				app.store.EnqueueJob("Announce", inbox, act)
+			}
+		}
+	}
+}
+
+func normalizeFediverseHandle(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	s = strings.TrimPrefix(s, "@")
+	return s
+}
+
+func (app *App) maybeAutoBoost(receiverUsername, senderUsername, senderDomain string, statusID int64, statusURI, visibility, inReplyTo string) {
+	if statusID <= 0 || statusURI == "" || senderUsername == "" || senderDomain == "" {
+		return
+	}
+	if visibility != "public" || strings.TrimSpace(inReplyTo) != "" {
+		return
+	}
+	rawList := app.store.GetOption("auto_boost_accounts", "")
+	if strings.TrimSpace(rawList) == "" {
+		return
+	}
+	senderHandle := normalizeFediverseHandle(senderUsername + "@" + senderDomain)
+	matched := false
+	fields := strings.FieldsFunc(rawList, func(r rune) bool {
+		return r == '\n' || r == '\r' || r == ',' || r == ';' || r == ' ' || r == '\t'
+	})
+	for _, f := range fields {
+		if normalizeFediverseHandle(f) == senderHandle {
+			matched = true
+			break
+		}
+	}
+	if !matched {
+		return
+	}
+
+	targetUser := strings.TrimSpace(app.store.GetOption("auto_boost_target", ""))
+	if targetUser != "" {
+		targetUser = strings.TrimPrefix(targetUser, "@")
+		if at := strings.IndexByte(targetUser, '@'); at > 0 {
+			targetUser = targetUser[:at]
+		}
+	} else {
+		targetUser = receiverUsername
+	}
+	if targetUser == "" {
+		return
+	}
+	booster, err := app.store.GetAccountByUsername(targetUser, "")
+	if err != nil || booster == nil {
+		return
+	}
+
+	var exists int
+	_ = app.store.db.QueryRow(app.store.rebind(`SELECT COUNT(*) FROM reblogs WHERE account_id = ? AND status_id = ?`), booster.ID, statusID).Scan(&exists)
+	if exists > 0 {
+		return
+	}
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	announceURI := fmt.Sprintf("https://%s/users/%s/reblogs/%d", app.cfg.Domain, booster.Username, statusID)
+	_, err = app.store.db.Exec(app.store.rebind(`INSERT INTO reblogs (account_id, status_id, uri, created_at) VALUES (?, ?, ?, ?)`), booster.ID, statusID, announceURI, now)
+	if err != nil {
+		return
+	}
+	if st, err := app.store.GetStatusByID(statusID, booster.ID); err == nil {
+		app.store.CreateNotification(st.Account.ID, booster.ID, "reblog", &statusID)
+		app.enqueueAnnounceToFollowers(booster, st, announceURI)
+	}
+	log.Printf("auto-boost: @%s hizo retoot de @%s (status %d)", booster.Username, senderHandle, statusID)
 }
 
 func (app *App) enqueueStatusDeleteJob(acc *Account, uri string) {

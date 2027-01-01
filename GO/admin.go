@@ -200,6 +200,8 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			_ = app.store.UpsertOption("max_toot_chars", r.FormValue("max_toot_chars"))
 			_ = app.store.UpsertOption("giphy_api_key", r.FormValue("giphy_api_key"))
 			_ = app.store.UpsertOption("update_github_token", r.FormValue("update_github_token"))
+			_ = app.store.UpsertOption("auto_boost_accounts", strings.TrimSpace(r.FormValue("auto_boost_accounts")))
+			_ = app.store.UpsertOption("auto_boost_target", strings.TrimSpace(r.FormValue("auto_boost_target")))
 			if navItems := r.Form["sidebar_nav_items[]"]; len(navItems) > 0 {
 				if nb, err := json.Marshal(navItems); err == nil {
 					_ = app.store.UpsertOption("sidebar_nav_items", string(nb))
@@ -585,7 +587,9 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		"UITheme":       app.store.GetOption("ui_theme", "classic"),
 		"MaxChars":      app.store.GetOption("max_toot_chars", "500"),
 		"GiphyKey":      app.store.GetOption("giphy_api_key", ""),
-		"GithubToken":   app.store.GetOption("update_github_token", ""),
+		"GithubToken":       app.store.GetOption("update_github_token", ""),
+		"AutoBoostAccounts": app.store.GetOption("auto_boost_accounts", ""),
+		"AutoBoostTarget":   app.store.GetOption("auto_boost_target", ""),
 		"SessionDays":   app.store.GetOption("admin_session_days", "30"),
 		"PendingSecret": generateTOTPSecret(),
 		"UsersCount":    usersCount,

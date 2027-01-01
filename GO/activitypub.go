@@ -270,14 +270,29 @@ func (app *App) handleInbox(w http.ResponseWriter, r *http.Request, targetUserna
 					}
 				}
 				if remoteID > 0 {
+					inReplyTo, _ := obj["inReplyTo"].(string)
+					visibility := "public"
+					if toList, ok := obj["to"].([]any); ok {
+						isPub := false
+						for _, tv := range toList {
+							if s, ok := tv.(string); ok && strings.Contains(s, "#Public") {
+								isPub = true
+								break
+							}
+						}
+						if !isPub {
+							visibility = "unlisted"
+						}
+					}
 					sid, err := app.store.insertReturningID(
-						`INSERT INTO statuses (account_id, uri, content, media_attachments, visibility, created_at) VALUES (?, ?, ?, ?, 'public', ?)`,
-						remoteID, uri, content, mediaJSON, time.Now().UTC().Format(time.RFC3339),
+						`INSERT INTO statuses (account_id, uri, content, media_attachments, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+						remoteID, uri, content, mediaJSON, visibility, time.Now().UTC().Format(time.RFC3339),
 					)
 					if err == nil {
 						if st, err := app.store.GetStatusByID(sid, 0); err == nil {
 							app.hub.Broadcast("update", st)
 						}
+						app.maybeAutoBoost(targetUsername, uname, dom, sid, uri, visibility, inReplyTo)
 					}
 				}
 			}

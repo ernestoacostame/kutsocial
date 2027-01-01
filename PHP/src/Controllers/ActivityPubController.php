@@ -878,8 +878,135 @@ XML;
         $newStatusId = Database::lastInsertId($db, 'statuses');
         \KutSocial\NotificationHelper::fetchAndSaveLinkCard($newStatusId, $content);
         \KutSocial\NotificationHelper::notifyMentionOrReply($newStatusId);
+        self::maybeAutoBoost($localAccount, $remoteAccount, (int)$newStatusId, $uri, $visibility, $inReplyToUri);
 
         self::log("handleCreate: Publicación remota '$uri' guardada exitosamente con visibilidad '$visibility'" . ($emojisJson ? " con " . count($emojis) . " emojis" : ""));
+    }
+
+    /**
+     * Auto-retoot (Announce) de publicaciones públicas entrantes de cuentas configuradas.
+     */
+    private static function maybeAutoBoost(
+        array $localAccount,
+        array $remoteAccount,
+        int $statusId,
+        string $statusUri,
+        string $visibility,
+        ?string $inReplyToUri
+    ): void {
+        if ($statusId <= 0 || $statusUri === '' || $visibility !== 'public' || !empty($inReplyToUri)) {
+            return;
+        }
+        $remoteUser = strtolower(ltrim(trim((string)($remoteAccount['username'] ?? '')), '@'));
+        $remoteDomain = strtolower(trim((string)($remoteAccount['domain'] ?? '')));
+        if ($remoteUser === '' || $remoteDomain === '') {
+            return;
+        }
+
+        try {
+            $db = Database::connect();
+            $stmtOpt = $db->prepare("SELECT value FROM options WHERE options.key = 'auto_boost_accounts' LIMIT 1");
+            $stmtOpt->execute();
+            $rawList = (string)($stmtOpt->fetchColumn() ?: '');
+            if (trim($rawList) === '') {
+                return;
+            }
+
+            $senderHandle = $remoteUser . '@' . $remoteDomain;
+            $tokens = preg_split('/[\s,;]+/', $rawList, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $matched = false;
+            foreach ($tokens as $tok) {
+                $norm = strtolower(ltrim(trim($tok), '@'));
+                if ($norm === $senderHandle) {
+                    $matched = true;
+                    break;
+                }
+            }
+            if (!$matched) {
+                return;
+            }
+
+            $stmtTarget = $db->prepare("SELECT value FROM options WHERE options.key = 'auto_boost_target' LIMIT 1");
+            $stmtTarget->execute();
+            $targetName = trim((string)($stmtTarget->fetchColumn() ?: ''));
+            $booster = $localAccount;
+            if ($targetName !== '') {
+                $cleanTarget = ltrim($targetName, '@');
+                $atPos = strpos($cleanTarget, '@');
+                if ($atPos !== false) {
+                    $cleanTarget = substr($cleanTarget, 0, $atPos);
+                }
+                $stmtAcc = $db->prepare("SELECT * FROM accounts WHERE LOWER(username) = LOWER(?) AND (domain IS NULL OR domain = '') LIMIT 1");
+                $stmtAcc->execute([$cleanTarget]);
+                $found = $stmtAcc->fetch();
+                if ($found) {
+                    $booster = $found;
+                }
+            }
+            if (empty($booster['id']) || empty($booster['username'])) {
+                return;
+            }
+
+            $stmtChk = $db->prepare("SELECT id FROM statuses WHERE account_id = ? AND reblog_of_id = ? AND content = '' LIMIT 1");
+            $stmtChk->execute([$booster['id'], $statusId]);
+            if ($stmtChk->fetchColumn()) {
+                return;
+            }
+
+            $proto = 'https';
+            if (isset($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
+                $proto = $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'http' ? 'http' : 'https';
+            } elseif (empty($_SERVER['HTTPS']) || $_SERVER['HTTPS'] === 'off') {
+                $proto = 'http';
+            }
+            $domain = $_SERVER['HTTP_HOST'] ?? 'localhost';
+            $announceUri = "$proto://$domain/users/{$booster['username']}/statuses/" . bin2hex(random_bytes(8));
+            $actorUrl = "$proto://$domain/users/{$booster['username']}";
+
+            $stmtIns = $db->prepare("
+                INSERT INTO statuses (account_id, uri, content, visibility, reblog_of_id, created_at)
+                VALUES (?, ?, '', 'public', ?, ?)
+            ");
+            $stmtIns->execute([$booster['id'], $announceUri, $statusId, Database::nowUtc()]);
+
+            \KutSocial\NotificationHelper::notifyReblog($statusId, (int)$booster['id']);
+
+            $announceActivity = [
+                '@context' => 'https://www.w3.org/ns/activitystreams',
+                'id' => $announceUri,
+                'type' => 'Announce',
+                'actor' => $actorUrl,
+                'published' => gmdate('c'),
+                'to' => ['https://www.w3.org/ns/activitystreams#Public'],
+                'cc' => ["$actorUrl/followers"],
+                'object' => $statusUri,
+            ];
+            $inboxes = [];
+            if (!empty($remoteAccount['inbox_url'])) {
+                $inboxes[$remoteAccount['inbox_url']] = true;
+            }
+            $stmtFoll = $db->prepare("
+                SELECT DISTINCT a.inbox_url AS target_inbox
+                FROM follows f
+                JOIN accounts a ON f.account_id = a.id
+                WHERE f.target_account_id = ? AND f.status = 'accepted'
+                  AND a.domain IS NOT NULL AND a.domain != ''
+                  AND a.inbox_url IS NOT NULL AND a.inbox_url != ''
+            ");
+            $stmtFoll->execute([$booster['id']]);
+            foreach ($stmtFoll->fetchAll(\PDO::FETCH_COLUMN) as $fInbox) {
+                $inboxes[$fInbox] = true;
+            }
+            foreach (array_keys($inboxes) as $targetInbox) {
+                \KutSocial\Queue::enqueue('Announce', $announceActivity, $targetInbox);
+            }
+            if (!empty($inboxes)) {
+                \KutSocial\Queue::triggerAsync($domain);
+            }
+            self::log("maybeAutoBoost: @{$booster['username']} hizo retoot de @$senderHandle (status $statusId)");
+        } catch (\Throwable $e) {
+            self::log("maybeAutoBoost error: " . $e->getMessage());
+        }
     }
 
     /**

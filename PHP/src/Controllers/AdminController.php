@@ -526,6 +526,14 @@ class AdminController {
         $stmtGiphy->execute();
         $giphyApiKey = $stmtGiphy->fetchColumn() ?: '';
 
+        $stmtAutoBoost = $db->prepare("SELECT value FROM options WHERE options.key = 'auto_boost_accounts' LIMIT 1");
+        $stmtAutoBoost->execute();
+        $autoBoostAccounts = $stmtAutoBoost->fetchColumn() ?: '';
+
+        $stmtAutoBoostTarget = $db->prepare("SELECT value FROM options WHERE options.key = 'auto_boost_target' LIMIT 1");
+        $stmtAutoBoostTarget->execute();
+        $autoBoostTarget = $stmtAutoBoostTarget->fetchColumn() ?: '';
+
         $stmtLang = $db->prepare("SELECT value FROM options WHERE options.key = 'site_language' LIMIT 1");
         $stmtLang->execute();
         $siteLanguage = $stmtLang->fetchColumn() ?: 'es';
@@ -600,6 +608,8 @@ class AdminController {
             Database::upsertOption($db, 'max_toot_chars', (string)$maxChars);
             Database::upsertOption($db, 'update_github_token', $githubToken);
             Database::upsertOption($db, 'giphy_api_key', $giphyApiKey);
+            Database::upsertOption($db, 'auto_boost_accounts', trim($_POST['auto_boost_accounts'] ?? ''));
+            Database::upsertOption($db, 'auto_boost_target', trim($_POST['auto_boost_target'] ?? ''));
 
             // Guardar idioma de la interfaz
             $siteLanguage = trim($_POST['site_language'] ?? 'es');

@@ -118,5 +118,16 @@
         <p class="help-text"><?= __('admin_attribution_domains_desc') ?></p>
     </div>
 
+    <h3>🔁 Auto-retoot de cuentas</h3>
+    <div class="form-group" style="margin-top: 10px;">
+        <label for="auto_boost_accounts">Cuentas a auto-retootear (una por línea o separadas por comas)</label>
+        <textarea name="auto_boost_accounts" id="auto_boost_accounts" rows="3" style="font-family: monospace;" placeholder="@comopiensodigo@www.tupodcast.com&#10;@flash@www.tupodcast.com"><?= htmlspecialchars($autoBoostAccounts ?? '') ?></textarea>
+        <p class="help-text">Solo se hará retoot automático de publicaciones públicas que no sean respuestas.</p>
+    </div>
+    <div class="form-group" style="margin-top: 10px;">
+        <label for="auto_boost_target">Cuenta local que hace el auto-retoot (opcional)</label>
+        <input type="text" name="auto_boost_target" id="auto_boost_target" value="<?= htmlspecialchars($autoBoostTarget ?? '') ?>" placeholder="iam (vacío = cuenta que recibe el toot)">
+    </div>
+
     <button type="submit" class="btn-submit" style="margin-top: 20px;"><?= __('admin_save_settings') ?></button>
 </form>
